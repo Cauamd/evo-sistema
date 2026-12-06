@@ -17,11 +17,15 @@ interface UIState {
   tourDone: boolean;
   tourOpen: boolean;
   dismissedTips: string[];
+  /** ids dos avisos do sininho que a pessoa excluiu */
+  dismissedAlerts: string[];
   toggleSidebar: () => void;
   setPlan: (p: PlanId) => void;
   markStep: (s: OnboardingStep) => void;
   set: (patch: Partial<UIState>) => void;
   dismissTip: (id: string) => void;
+  dismissAlerts: (ids: string[]) => void;
+  restoreAlerts: (ids: string[]) => void;
 }
 
 export const useUI = create<UIState>()(
@@ -36,6 +40,7 @@ export const useUI = create<UIState>()(
       tourDone: false,
       tourOpen: false,
       dismissedTips: [],
+      dismissedAlerts: [],
       toggleSidebar: () => set({ sidebarCollapsed: !get().sidebarCollapsed }),
       setPlan: (plan) => set({ plan }),
       markStep: (s) => {
@@ -43,6 +48,9 @@ export const useUI = create<UIState>()(
       },
       set: (patch) => set(patch),
       dismissTip: (id) => set({ dismissedTips: [...get().dismissedTips, id] }),
+      // guarda só os 300 mais recentes para a lista não crescer sem fim
+      dismissAlerts: (ids) => set({ dismissedAlerts: [...new Set([...get().dismissedAlerts, ...ids])].slice(-300) }),
+      restoreAlerts: (ids) => set({ dismissedAlerts: get().dismissedAlerts.filter((x) => !ids.includes(x)) }),
     }),
     {
       name: "evo-ui",

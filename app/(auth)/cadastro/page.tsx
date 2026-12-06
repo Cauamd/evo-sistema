@@ -52,6 +52,7 @@ export default function SignupPage() {
         tourDone: false,
         tourOpen: true,
         dismissedTips: [],
+        dismissedAlerts: [],
       });
       toast.success("Conta criada. Bora organizar o negócio.");
       setDone(true);

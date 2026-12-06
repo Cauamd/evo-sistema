@@ -1,0 +1,45 @@
+// Excluir avisos do sininho. Uso: node scripts/flows-avisos.mjs
+import { chromium } from "playwright";
+const BASE = process.env.BASE ?? "http://localhost:3100";
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+const check = (name, ok) => console.log(`${ok ? "PASS" : "FAIL"} ${name}`);
+
+await page.goto(BASE + "/login");
+await page.getByRole("button", { name: "Preencher" }).click();
+await page.getByRole("button", { name: "Entrar", exact: true }).click();
+await page.waitForURL("**/dashboard");
+await page.evaluate(() => {
+  const u = JSON.parse(localStorage.getItem("evo-ui"));
+  u.state.tourDone = true; u.state.tourOpen = false;
+  localStorage.setItem("evo-ui", JSON.stringify(u));
+});
+await page.reload();
+const bell = page.getByRole("button", { name: /^Avisos/ });
+const items = () => page.locator("li").filter({ has: page.getByRole("button", { name: /Excluir aviso/ }) });
+await bell.click();
+const n0 = await items().count();
+check(`sininho tem avisos (${n0})`, n0 > 1);
+const first = (await items().first().locator("a span.block").first().textContent()).trim();
+await items().first().hover();
+await items().first().getByRole("button", { name: /Excluir aviso/ }).click();
+await page.waitForTimeout(300);
+check("excluir um aviso tira da lista", (await items().count()) === n0 - 1);
+await page.screenshot({ path: "screenshots/avisos-excluir-1440.png" });
+await page.getByRole("button", { name: "Desfazer" }).click();
+await page.waitForTimeout(300);
+if (!(await items().count())) await bell.click();
+check("desfazer devolve o aviso", (await items().count()) === n0);
+await items().first().hover();
+await items().first().getByRole("button", { name: /Excluir aviso/ }).click();
+await page.reload();
+await bell.click();
+check("exclusão continua depois de recarregar", (await page.getByText(first, { exact: true }).count()) === 0 && (await items().count()) === n0 - 1);
+await page.getByRole("button", { name: "Limpar tudo" }).click();
+await page.waitForTimeout(300);
+check("limpar tudo esvazia", (await page.getByText("Tudo em dia por aqui.").isVisible()) && (await bell.getAttribute("aria-label")) === "Avisos");
+if (errors.length) console.log("erros:", [...new Set(errors)].slice(0, 5));
+await browser.close();

@@ -81,8 +81,8 @@ export function useAlerts(): Alert[] {
     for (const p of products.filter((x) => x.stock <= LOW_STOCK).sort((a, b) => a.stock - b.stock)) {
       out.push(
         p.stock === 0
-          ? { id: `stock-${p.id}`, tone: "erro", title: `${p.name} acabou`, text: "Registre uma compra para voltar a vender.", href: "/compras?nova=1", action: "Registrar compra" }
-          : { id: `stock-${p.id}`, tone: "aviso", title: `Faltam ${int(p.stock)} un. de ${p.name}`, text: "Quer registrar uma compra?", href: "/compras?nova=1", action: "Registrar compra" },
+          ? { id: `stock-${p.id}-${p.stock}`, tone: "erro", title: `${p.name} acabou`, text: "Registre uma compra para voltar a vender.", href: "/compras?nova=1", action: "Registrar compra" }
+          : { id: `stock-${p.id}-${p.stock}`, tone: "aviso", title: `Faltam ${int(p.stock)} un. de ${p.name}`, text: "Quer registrar uma compra?", href: "/compras?nova=1", action: "Registrar compra" },
       );
     }
     for (const c of purchases.filter((x) => x.status === "pendente")) {
