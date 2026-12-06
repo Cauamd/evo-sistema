@@ -48,8 +48,12 @@ function ProductsInner() {
   const [qParam] = useQueryParam("q");
   const [filtroParam] = useQueryParam("filtro");
   const [q, setQ] = useState(qParam ?? "");
-  const [filter, setFilter] = useState<Filter>(filtroParam === "baixo" ? "baixo" : "todos");
+  const [filter, setFilter] = useState<Filter>(filtroParam === "baixo" || filtroParam === "sem" ? filtroParam : "todos");
   const [cat, setCat] = useState("");
+  // "Ver produtos" nos avisos de estoque troca o filtro mesmo com a página já aberta
+  useEffect(() => {
+    if (filtroParam === "baixo" || filtroParam === "sem") setFilter(filtroParam);
+  }, [filtroParam]);
   const categories = useCategories();
   const catOptions = useMemo(() => [...new Set([...categories, ...products.map((p) => p.category)])], [categories, products]);
   const [formOpen, setFormOpen] = useState(false);

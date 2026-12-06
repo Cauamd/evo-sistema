@@ -18,6 +18,7 @@ import { salesApi, StockError } from "@/lib/store/sales";
 import { int, money, uid, cn } from "@/lib/format";
 import { sumProfit } from "@/lib/profit";
 import { ProfitLine } from "@/components/ui/Profit";
+import { notifyStockAfterSale } from "@/lib/stockAlerts";
 
 interface Line {
   key: string;
@@ -108,6 +109,7 @@ export function SaleForm({ open, onClose, initialCustomerId }: { open: boolean; 
         description: `${money(sale.total)} para ${c?.name ?? "cliente"}. Estoque atualizado.`,
         action: { label: "Ver cliente", onClick: () => router.push(`/clientes/${customerId}`) },
       });
+      notifyStockAfterSale(sale.items.map((i) => i.productId), (href) => router.push(href));
       onClose();
     } catch (err) {
       setErrors({ stock: err instanceof StockError ? err.message : "Não deu para registrar agora. Tente de novo." });

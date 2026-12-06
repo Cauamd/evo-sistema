@@ -81,6 +81,7 @@ Com o app rodando em `http://localhost:3100` (`npx next start -p 3100`):
 node scripts/shots.mjs /dashboard /produtos   # capturas 1440 e 390 em screenshots/
 node scripts/flows.mjs                        # testes de fluxo ponta a ponta
 node scripts/flows-lucro.mjs                  # lucro, “Outro…”, forma de pagamento, migração
+node scripts/flows-estoque.mjs                # avisos de estoque baixo / acabou depois da venda
 node scripts/shots-auth.mjs                   # login/cadastro: fundo fluido, card de vidro, transição (usa o Chrome instalado)
 ```
 
