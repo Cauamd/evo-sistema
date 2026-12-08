@@ -10,7 +10,9 @@ import { ShellLink, fieldItem, fieldStagger, useAuthShell } from "@/components/f
 import { Button } from "@/components/ui/Button";
 import { Checkbox, Field, Input } from "@/components/ui/Field";
 import { AuthError, useAuth } from "@/lib/store/auth";
-import { useUI } from "@/lib/store/ui";
+import { EMPTY_ONBOARDING, useUI } from "@/lib/store/ui";
+import { useProfile } from "@/lib/store/profile";
+import { teamApi } from "@/lib/store/team";
 import { db } from "@/lib/store/db";
 import { passwordStrength, signupSchema, type SignupValues } from "@/lib/validators";
 import { maskPhone, cn } from "@/lib/format";
@@ -41,22 +43,26 @@ export default function SignupPage() {
     setFormError("");
     try {
       await signup({ name: v.name.trim(), business: v.business.trim(), email: v.email, phone: v.phone, password: v.password });
-      // conta nova: começa com dados de exemplo, teste grátis, tour e checklist zerados
+      // conta nova: começa com dados de exemplo, teste grátis, tour e checklist zerados.
+      // O onboarding (/bem-vindo) troca o exemplo por um com a cara do negócio.
       db.resetToSample();
+      teamApi.resetToSample(null);
+      useProfile.getState().requireOnboarding();
       setUI({
-        plan: "teste",
+        // /cadastro?plano=essencial (vindo de "Começar grátis") já entra no Essencial
+        plan: new URLSearchParams(window.location.search).get("plano") === "essencial" ? "essencial" : "teste",
         trialStartedAt: new Date().toISOString(),
-        onboarding: { produto: false, cliente: false, venda: false, fornecedor: false },
+        onboarding: { ...EMPTY_ONBOARDING },
         checklistCollapsed: false,
         checklistHidden: false,
         tourDone: false,
-        tourOpen: true,
+        tourOpen: false,
         dismissedTips: [],
         dismissedAlerts: [],
       });
       toast.success("Conta criada. Bora organizar o negócio.");
       setDone(true);
-      finish("/dashboard");
+      finish("/bem-vindo");
     } catch (e) {
       setFormError(e instanceof AuthError ? e.message : "Não deu para criar a conta agora. Tente de novo em instantes.");
     }

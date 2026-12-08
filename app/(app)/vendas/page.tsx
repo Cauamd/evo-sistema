@@ -5,14 +5,14 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { salesApi, useSales } from "@/lib/store/sales";
+import { salesApi, useAllSales } from "@/lib/store/sales";
 import { useCustomers } from "@/lib/store/customers";
 import { useQueryParam } from "@/lib/useQuery";
 import { dateBR, dateTimeBR, int, money, cn } from "@/lib/format";
 import type { Sale } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { Avatar, Badge, Card, CountUp, EmptyState, PageHeader, PageSkeleton, SectionTag, useSimulatedLoading } from "@/components/ui/primitives";
+import { Avatar, Badge, Card, ConfirmDialog, CountUp, EmptyState, PageHeader, PageSkeleton, SectionTag, useSimulatedLoading } from "@/components/ui/primitives";
 import { FilterChips, SearchInput, SortHeader, TableShell, Th, matches, tdClass, trClass, useSort } from "@/components/ui/Table";
 import { SaleForm } from "@/components/features/sales/SaleForm";
 import { ProfitCell, ProfitLine } from "@/components/ui/Profit";
@@ -20,8 +20,24 @@ import { sumProfit, sumSalesProfit } from "@/lib/profit";
 
 type Period = "7" | "30" | "mes" | "tudo";
 
-function SaleDetail({ sale, onClose, customerName }: { sale: Sale | null; onClose: () => void; customerName: (id: string) => string }) {
+function StatusBadge({ sale, className }: { sale: Sale; className?: string }) {
+  if (sale.canceledAt)
+    return (
+      <Badge tone="neutral" className={className}>
+        Cancelada
+      </Badge>
+    );
   return (
+    <Badge tone={sale.status === "recebida" ? "sucesso" : "aviso"} className={className}>
+      {sale.status === "recebida" ? "Recebida" : "A receber"}
+    </Badge>
+  );
+}
+
+function SaleDetail({ sale, onClose, customerName }: { sale: Sale | null; onClose: () => void; customerName: (id: string) => string }) {
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  return (
+    <>
     <Modal
       open={!!sale}
       onClose={onClose}
@@ -31,10 +47,15 @@ function SaleDetail({ sale, onClose, customerName }: { sale: Sale | null; onClos
       footer={
         sale && (
           <>
+            {!sale.canceledAt && (
+              <Button variant="ghost" className="hover:text-erro-ink sm:mr-auto" onClick={() => setConfirmCancel(true)}>
+                Cancelar venda
+              </Button>
+            )}
             <Button variant="secondary" href={`/clientes/${sale.customerId}`} onClick={onClose}>
               Ver cliente
             </Button>
-            {sale.status === "a-receber" && (
+            {sale.status === "a-receber" && !sale.canceledAt && (
               <Button
                 variant="dark"
                 onClick={() => {
@@ -61,7 +82,7 @@ function SaleDetail({ sale, onClose, customerName }: { sale: Sale | null; onClos
               <p className="truncate text-ink">{customerName(sale.customerId)}</p>
               <p className="t-caption text-ink-soft">Cliente</p>
             </div>
-            <Badge tone={sale.status === "recebida" ? "sucesso" : "aviso"}>{sale.status === "recebida" ? "Recebida" : "A receber"}</Badge>
+            <StatusBadge sale={sale} />
           </div>
           <div className="scroll-thin overflow-x-auto">
             <table className="w-full min-w-[420px] text-[14px]">
@@ -109,12 +130,27 @@ function SaleDetail({ sale, onClose, customerName }: { sale: Sale | null; onClos
         </div>
       )}
     </Modal>
+    <ConfirmDialog
+      open={confirmCancel}
+      onClose={() => setConfirmCancel(false)}
+      onConfirm={() => {
+        if (!sale) return;
+        salesApi.cancel(sale.id);
+        toast.success(`Venda #${sale.code} cancelada`, { description: "O estoque voltou e o valor saiu do caixa aberto." });
+        onClose();
+      }}
+      title={sale ? `Cancelar a venda #${sale.code}?` : "Cancelar venda?"}
+      description="Os produtos voltam para o estoque e a venda sai dos totais e relatórios."
+      impact={sale?.status === "recebida" ? "Se ela entrou no caixa aberto, o valor sai como estorno. Devolva o dinheiro ao cliente por fora." : undefined}
+      confirmLabel="Cancelar venda"
+    />
+    </>
   );
 }
 
 function SalesInner() {
   const loading = useSimulatedLoading();
-  const sales = useSales();
+  const sales = useAllSales();
   const customers = useCustomers();
   const [nova, clearNova] = useQueryParam("nova");
   const [clienteParam, clearCliente] = useQueryParam("cliente");
@@ -148,8 +184,9 @@ function SalesInner() {
     { date: (s) => s.date, customer: (s) => customerName(s.customerId), total: (s) => s.total, profit: (s) => sumProfit(s.items).profit },
     "desc",
   );
-  const total = filtered.reduce((s, x) => s + x.total, 0);
-  const periodProfit = sumSalesProfit(filtered);
+  const valid = filtered.filter((s) => !s.canceledAt);
+  const total = valid.reduce((s, x) => s + x.total, 0);
+  const periodProfit = sumSalesProfit(valid);
   const shown = sorted.slice(0, 80);
 
   if (loading) return <PageSkeleton />;
@@ -169,16 +206,16 @@ function SalesInner() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { label: "Vendas no período", value: filtered.length, fmt: (v: number) => int(Math.round(v)) },
+          { label: "Vendas no período", value: valid.length, fmt: (v: number) => int(Math.round(v)) },
           { label: "Total vendido", value: total, fmt: money },
-          { label: "Ticket médio", value: filtered.length ? total / filtered.length : 0, fmt: money },
+          { label: "Ticket médio", value: valid.length ? total / valid.length : 0, fmt: money },
         ].map((k) => (
           <Card key={k.label} className="p-5">
             <p className="text-[14px] text-ink-soft">{k.label}</p>
             <p className="t-kpi mt-1">
               <CountUp value={k.value} format={k.fmt} duration={0.6} />
             </p>
-            {k.label === "Total vendido" && filtered.length > 0 && <ProfitLine profit={periodProfit.profit} percent={periodProfit.percent} className="mt-1 text-[13px]" />}
+            {k.label === "Total vendido" && valid.length > 0 && <ProfitLine profit={periodProfit.profit} percent={periodProfit.percent} className="mt-1 text-[13px]" />}
           </Card>
         ))}
       </div>
@@ -237,7 +274,7 @@ function SalesInner() {
                           <span className="block truncate text-ink-soft">{s.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</span>
                         </td>
                         <td className={tdClass}>
-                          <Badge tone={s.status === "recebida" ? "sucesso" : "aviso"}>{s.status === "recebida" ? "Recebida" : "A receber"}</Badge>
+                          <StatusBadge sale={s} />
                         </td>
                         <td className={cn(tdClass, "t-data text-right text-[13px] font-medium text-ink")}>{money(s.total)}</td>
                         <td className={cn(tdClass, "text-right text-[13px]")}>
@@ -274,9 +311,7 @@ function SalesInner() {
                         const p = sumProfit(s.items);
                         return <ProfitLine profit={p.profit} percent={p.percent} label="" className="block text-[11px]" />;
                       })()}
-                      <Badge tone={s.status === "recebida" ? "sucesso" : "aviso"} className="mt-1">
-                        {s.status === "recebida" ? "Recebida" : "A receber"}
-                      </Badge>
+                      <StatusBadge sale={s} className="mt-1" />
                     </span>
                   </button>
                 </li>

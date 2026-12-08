@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { create } from "zustand";
 import { useDB } from "./store/db";
-import { LOW_STOCK } from "./store/products";
+import { stockLevelOf } from "./domain/stock";
 import { daysBetween, int, money } from "./format";
 import type { Sale } from "./types";
 
@@ -78,7 +78,7 @@ export function useAlerts(): Alert[] {
   const suppliers = useDB((s) => s.suppliers);
   return useMemo(() => {
     const out: Alert[] = [];
-    for (const p of products.filter((x) => x.stock <= LOW_STOCK).sort((a, b) => a.stock - b.stock)) {
+    for (const p of products.filter((x) => stockLevelOf(x) !== "ok").sort((a, b) => a.stock - b.stock)) {
       out.push(
         p.stock === 0
           ? { id: `stock-${p.id}-${p.stock}`, tone: "erro", title: `${p.name} acabou`, text: "Registre uma compra para voltar a vender.", href: "/compras?nova=1", action: "Registrar compra" }

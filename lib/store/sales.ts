@@ -1,9 +1,12 @@
 "use client";
 
+import { useMemo } from "react";
 import type { ID, Sale, SaleItem, SaleStatus } from "../types";
-import { int } from "../format";
+import { int, uid } from "../format";
+import { applyStockChanges, checkStock, saleStockChanges } from "../domain/stock";
 import { db, useDB } from "./db";
 import { useUI } from "./ui";
+import { cashApi } from "./cash";
 
 export interface SaleInput {
   customerId: ID;
@@ -11,31 +14,42 @@ export interface SaleInput {
   items: Omit<SaleItem, "unitCost">[];
   status: SaleStatus;
   date?: string;
+  /** Forma de recebimento. Vai para o caixa aberto quando a venda é recebida. */
+  payment?: string;
+  sellerId?: ID;
 }
 
-export class StockError extends Error {}
+export class StockError extends Error {
+  constructor(
+    message: string,
+    /** Produto sem saldo (para oferecer "Ajustar estoque") */
+    readonly productId?: ID,
+  ) {
+    super(message);
+  }
+}
+
+export const DEFAULT_SALE_PAYMENT = "Pix";
 
 export const salesApi = {
-  list: () => db.get().sales,
+  /** Vendas válidas (sem as canceladas) */
+  list: () => db.get().sales.filter((s) => !s.canceledAt),
   get: (id: ID) => db.get().sales.find((s) => s.id === id),
   /**
-   * Registra a venda: baixa o estoque e grava o preço praticado no histórico
-   * do produto. Bloqueia se algum item não tiver estoque suficiente.
+   * Registra a venda: baixa o estoque (com histórico), grava o preço praticado
+   * e, se já foi recebida, lança no caixa aberto. Bloqueia sem saldo.
    */
   create(input: SaleInput): Sale {
     const state = db.get();
-    const need = new Map<ID, number>();
-    for (const it of input.items) need.set(it.productId, (need.get(it.productId) ?? 0) + it.qty);
-    for (const [pid, qty] of need) {
-      const p = state.products.find((x) => x.id === pid);
-      if (!p) throw new StockError("Um dos produtos foi excluído. Escolha outro.");
-      if (p.stock < qty) {
-        throw new StockError(
-          p.stock === 0
-            ? `${p.name} está sem estoque. Registre uma compra para repor.`
-            : `Restam ${int(p.stock)} un. de ${p.name}. Diminua a quantidade ou registre uma compra.`,
-        );
-      }
+    const check = checkStock(state.products, input.items);
+    if (!check.ok) {
+      if (check.reason === "missing") throw new StockError("Um dos produtos foi excluído. Escolha outro.");
+      throw new StockError(
+        check.available === 0
+          ? `${check.name} está sem estoque. Ajuste o estoque ou registre uma compra para repor.`
+          : `Restam ${int(check.available)} un. de ${check.name}. Diminua a quantidade ou ajuste o estoque.`,
+        check.productId,
+      );
     }
     const date = input.date ?? new Date().toISOString();
     const code = state.counters.sale;
@@ -48,27 +62,53 @@ export const salesApi = {
       items,
       total: Math.round(items.reduce((s, it) => s + it.qty * it.unitPrice, 0) * 100) / 100,
       status: input.status,
+      payment: input.payment || DEFAULT_SALE_PAYMENT,
+      ...(input.sellerId ? { sellerId: input.sellerId } : {}),
     };
+    const stock = applyStockChanges(state.products, saleStockChanges(items, code, sale.id, "venda"), date, () => uid("mv"));
+    const sold = new Set(items.map((i) => i.productId));
     db.set((s) => ({
       sales: [...s.sales, sale],
       counters: { ...s.counters, sale: code + 1 },
-      products: s.products.map((p) => {
-        const qty = need.get(p.id);
-        if (!qty) return p;
+      stockMovements: [...s.stockMovements, ...stock.movements],
+      products: stock.products.map((p) => {
+        if (!sold.has(p.id)) return p;
         const price = input.items.find((i) => i.productId === p.id)!.unitPrice;
-        return {
-          ...p,
-          stock: p.stock - qty,
-          priceHistory: [...p.priceHistory, { date, price, saleId: sale.id }].slice(-12),
-        };
+        return { ...p, priceHistory: [...p.priceHistory, { date, price, saleId: sale.id }].slice(-12) };
       }),
     }));
+    if (sale.status === "recebida") cashApi.recordSale(sale);
     useUI.getState().markStep("venda");
     return sale;
   },
+  /** Marcar como recebida lança no caixa; voltar para "a receber" estorna */
   setStatus(id: ID, status: SaleStatus) {
+    const sale = db.get().sales.find((x) => x.id === id);
+    if (!sale || sale.canceledAt || sale.status === status) return;
     db.set((s) => ({ sales: s.sales.map((x) => (x.id === id ? { ...x, status } : x)) }));
+    if (status === "recebida") cashApi.recordSale(sale);
+    else cashApi.refundSale(sale, "Voltou para a receber");
+  },
+  /** Cancela: devolve o estoque, estorna do caixa aberto e sai dos totais */
+  cancel(id: ID) {
+    const sale = db.get().sales.find((x) => x.id === id);
+    if (!sale || sale.canceledAt) return;
+    const now = new Date().toISOString();
+    const stock = applyStockChanges(db.get().products, saleStockChanges(sale.items, sale.code, sale.id, "cancelamento"), now, () => uid("mv"));
+    db.set((s) => ({
+      sales: s.sales.map((x) => (x.id === id ? { ...x, canceledAt: now } : x)),
+      products: stock.products,
+      stockMovements: [...s.stockMovements, ...stock.movements],
+    }));
+    if (sale.status === "recebida") cashApi.refundSale(sale, `Venda #${sale.code} cancelada`);
   },
 };
 
-export const useSales = () => useDB((s) => s.sales);
+/** Vendas válidas (sem as canceladas): use nos totais, relatórios e gráficos */
+export const useSales = () => {
+  const all = useDB((s) => s.sales);
+  return useMemo(() => all.filter((s) => !s.canceledAt), [all]);
+};
+
+/** Todas, inclusive canceladas (lista de vendas) */
+export const useAllSales = () => useDB((s) => s.sales);

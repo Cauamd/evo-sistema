@@ -98,11 +98,32 @@ export const customerSchema = z
   });
 export type CustomerValues = z.infer<typeof customerSchema>;
 
-export const productSchema = z.object({
-  name: z.string().min(2, "Digite o nome do produto"),
-  category: z.string().min(1, "Escolha uma categoria"),
-  cost: z.number({ message: "Digite o preço de compra" }).positive("O preço de compra precisa ser maior que zero"),
-  price: z.number({ message: "Digite o preço de venda" }).positive("O preço de venda precisa ser maior que zero"),
-  stock: z.number({ message: "Digite a quantidade" }).int("Use um número inteiro").min(0, "O estoque não pode ser negativo"),
-});
+export const productSchema = z
+  .object({
+    name: z.string().min(2, "Digite o nome do produto"),
+    category: z.string().min(1, "Escolha uma categoria"),
+    cost: z.number({ message: "Digite o preço de compra" }).min(0, "O preço de compra não pode ser negativo"),
+    price: z.number({ message: "Digite o preço de venda" }).positive("O preço de venda precisa ser maior que zero"),
+    stock: z.number({ message: "Digite a quantidade" }).int("Use um número inteiro").min(0, "O estoque não pode ser negativo"),
+    minStock: z.number({ message: "Digite o estoque mínimo" }).int("Use um número inteiro").min(0, "Não pode ser negativo"),
+    service: z.boolean(),
+  })
+  .refine((v) => v.service || v.cost > 0, { path: ["cost"], message: "O preço de compra precisa ser maior que zero" });
 export type ProductValues = z.infer<typeof productSchema>;
+
+export const employeeSchema = z
+  .object({
+    name: z.string().trim().min(2, "Digite o nome"),
+    role: z.string().trim().min(2, "Qual a função?"),
+    cpf: z.string().refine((v) => !v || isValidCPF(v), "CPF inválido. Confira os números."),
+    phone: z.string().refine((v) => !v || v.replace(/\D/g, "").length >= 10, "Telefone com DDD"),
+    pixKey: z.string().trim().max(80, "Chave longa demais"),
+    payType: z.enum(["mensal", "diaria", "comissao"]),
+    amount: z.number({ message: "Digite o valor" }).min(0, "Não pode ser negativo"),
+    commissionPct: z.number({ message: "Digite a comissão" }).min(0, "Não pode ser negativa").max(100, "No máximo 100%"),
+    payDay: z.number({ message: "Escolha o dia" }).int().min(1, "Entre 1 e 31").max(31, "Entre 1 e 31"),
+    active: z.boolean(),
+  })
+  .refine((v) => v.payType === "comissao" || v.amount > 0, { path: ["amount"], message: "Digite o valor do salário ou da diária" })
+  .refine((v) => v.payType !== "comissao" || v.commissionPct > 0, { path: ["commissionPct"], message: "Quem ganha por comissão precisa de um percentual" });
+export type EmployeeValues = z.infer<typeof employeeSchema>;

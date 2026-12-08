@@ -1,5 +1,6 @@
 "use client";
 
+import { guardLimit } from "@/lib/store/limits";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -7,14 +8,18 @@ import { AlertTriangle, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Checkbox, Field, Input } from "@/components/ui/Field";
+import { Checkbox, Field, Input, Select } from "@/components/ui/Field";
 import { Combobox } from "@/components/ui/Combobox";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { CountUp } from "@/components/ui/primitives";
 import { CustomerForm } from "@/components/features/customers/CustomerForm";
 import { useCustomers } from "@/lib/store/customers";
 import { useProducts } from "@/lib/store/products";
-import { salesApi, StockError } from "@/lib/store/sales";
+import { DEFAULT_SALE_PAYMENT, salesApi, StockError } from "@/lib/store/sales";
+import { usePaymentMethods } from "@/lib/store/lists";
+import { useEmployees } from "@/lib/store/team";
+import { useOpenCash } from "@/lib/store/cash";
+import { useVocab } from "@/lib/profile";
 import { int, money, uid, cn } from "@/lib/format";
 import { sumProfit } from "@/lib/profit";
 import { ProfitLine } from "@/components/ui/Profit";
@@ -38,6 +43,13 @@ export function SaleForm({ open, onClose, initialCustomerId }: { open: boolean; 
   const [errors, setErrors] = useState<{ customer?: string; lines?: string; stock?: string }>({});
   const [saving, setSaving] = useState(false);
   const [newCustomer, setNewCustomer] = useState(false);
+  const [payment, setPayment] = useState(DEFAULT_SALE_PAYMENT);
+  const [sellerId, setSellerId] = useState("");
+  const [shortProduct, setShortProduct] = useState<string | null>(null);
+  const paymentMethods = usePaymentMethods();
+  const sellers = useEmployees().filter((e) => e.active);
+  const openCash = useOpenCash();
+  const vocab = useVocab();
 
   useEffect(() => {
     if (!open) return;
@@ -45,6 +57,9 @@ export function SaleForm({ open, onClose, initialCustomerId }: { open: boolean; 
     setLines([newLine()]);
     setReceived(true);
     setErrors({});
+    setPayment(DEFAULT_SALE_PAYMENT);
+    setSellerId("");
+    setShortProduct(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialCustomerId]);
 
@@ -80,11 +95,11 @@ export function SaleForm({ open, onClose, initialCustomerId }: { open: boolean; 
     label: p.name,
     hint: (
       <span className="t-data">
-        {money(p.price)} · {p.stock === 0 ? "sem estoque" : `${int(p.stock)} un.`}
+        {money(p.price)} · {p.service ? "serviço" : p.stock === 0 ? "sem estoque" : `${int(p.stock)} un.`}
       </span>
     ),
     keywords: p.category,
-    disabled: p.stock === 0,
+    disabled: !p.service && p.stock === 0,
   }));
 
   const submit = async () => {
@@ -96,12 +111,15 @@ export function SaleForm({ open, onClose, initialCustomerId }: { open: boolean; 
     else if (valid.some((l) => l.unitPrice <= 0)) e.lines = "Confira o preço: precisa ser maior que zero";
     setErrors(e);
     if (Object.keys(e).length) return;
+    if (!guardLimit("vendasMes")) return;
     setSaving(true);
     await new Promise((r) => setTimeout(r, 450));
     try {
       const sale = salesApi.create({
         customerId,
         status: received ? "recebida" : "a-receber",
+        payment,
+        sellerId: sellerId || undefined,
         items: valid.map((l) => ({ productId: l.productId, name: products.find((p) => p.id === l.productId)!.name, qty: Math.round(l.qty), unitPrice: l.unitPrice })),
       });
       const c = customers.find((x) => x.id === customerId);
@@ -113,6 +131,7 @@ export function SaleForm({ open, onClose, initialCustomerId }: { open: boolean; 
       onClose();
     } catch (err) {
       setErrors({ stock: err instanceof StockError ? err.message : "Não deu para registrar agora. Tente de novo." });
+      setShortProduct(err instanceof StockError ? (err.productId ?? null) : null);
     } finally {
       setSaving(false);
     }
@@ -159,9 +178,35 @@ export function SaleForm({ open, onClose, initialCustomerId }: { open: boolean; 
             />
           </Field>
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Forma de recebimento"
+              htmlFor="sale-payment"
+              hint={received ? (openCash ? "Entra no caixa aberto agora." : "Caixa fechado: a venda fica salva, mas não entra em caixa.") : "Entra no caixa quando você marcar como recebida."}
+            >
+              <Select id="sale-payment" value={payment} onChange={(e) => setPayment(e.target.value)}>
+                {paymentMethods.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </Select>
+            </Field>
+            {sellers.length > 0 && (
+              <Field label="Quem vendeu" htmlFor="sale-seller" optional hint="Para calcular a comissão">
+                <Select id="sale-seller" value={sellerId} onChange={(e) => setSellerId(e.target.value)}>
+                  <option value="">Eu mesmo(a)</option>
+                  {sellers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </div>
+
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-[14px] font-medium text-ink">Produtos</p>
+              <p className="text-[14px] font-medium text-ink">{vocab.Products}</p>
               <p className="t-caption text-ink-soft">Preço vem do cadastro e pode ser mudado</p>
             </div>
             <div className="hidden grid-cols-[minmax(0,1fr)_96px_140px_110px_36px] gap-2 px-1 pb-1.5 text-[12px] text-ink-soft sm:grid">
@@ -175,7 +220,7 @@ export function SaleForm({ open, onClose, initialCustomerId }: { open: boolean; 
               <AnimatePresence initial={false}>
                 {lines.map((l, idx) => {
                   const p = products.find((x) => x.id === l.productId);
-                  const short = p && (requested.get(p.id) ?? 0) > p.stock;
+                  const short = p && !p.service && (requested.get(p.id) ?? 0) > p.stock;
                   const lp = lineProfit(l);
                   const belowCost = !!p && l.unitPrice > 0 && l.unitPrice <= p.cost;
                   return (
@@ -229,7 +274,7 @@ export function SaleForm({ open, onClose, initialCustomerId }: { open: boolean; 
                       {p && (
                         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-1">
                           <p className={cn("t-caption", short ? "text-erro-ink" : "text-ink-soft")}>
-                            {short ? `Restam ${int(p.stock)} un. de ${p.name}` : `Em estoque: ${int(p.stock)} un. · custo ${money(p.cost)}`}
+                            {p.service ? `Serviço · custo ${money(p.cost)}` : short ? `Restam ${int(p.stock)} un. de ${p.name}` : `Em estoque: ${int(p.stock)} un. · custo ${money(p.cost)}`}
                           </p>
                           {lp && (
                             <span className="flex items-center gap-2 text-[12px]">
@@ -258,7 +303,16 @@ export function SaleForm({ open, onClose, initialCustomerId }: { open: boolean; 
             {errors.stock && (
               <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="alert" className="animate-shake flex items-start gap-3 rounded-[14px] border border-erro/40 bg-erro/[0.08] px-4 py-3 text-[14px] text-ink">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-erro-ink" strokeWidth={1.75} aria-hidden />
-                {errors.stock}
+                <div className="flex-1">
+                  {errors.stock}
+                  {shortProduct && (
+                    <div className="mt-2">
+                      <Button size="sm" variant="secondary" onClick={() => (onClose(), router.push(`/estoque?ajustar=${shortProduct}`))}>
+                        Ajustar estoque
+                      </Button>
+                    </div>
+                  )}
+                </div>
               </motion.div>
             )}
           </AnimatePresence>

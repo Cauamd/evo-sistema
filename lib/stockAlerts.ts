@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { db } from "@/lib/store/db";
-import { LOW_STOCK } from "@/lib/store/products";
+import { stockLevelOf } from "@/lib/domain/stock";
 import type { ID } from "@/lib/types";
 
 const un = (n: number) => `${n} ${n === 1 ? "unidade" : "unidades"}`;
@@ -11,7 +11,7 @@ const un = (n: number) => `${n} ${n === 1 ? "unidade" : "unidades"}`;
  */
 export function notifyStockAfterSale(productIds: ID[], go: (href: string) => void) {
   const { products } = db.get();
-  const touched = [...new Set(productIds)].map((id) => products.find((p) => p.id === id)).filter((p) => p && p.stock <= LOW_STOCK);
+  const touched = [...new Set(productIds)].map((id) => products.find((p) => p.id === id)).filter((p) => p && stockLevelOf(p) !== "ok");
   touched
     // o que acabou entra por último, para ficar na frente da pilha
     .sort((a, b) => b!.stock - a!.stock)

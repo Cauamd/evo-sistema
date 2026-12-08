@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useProducts, productsApi, LOW_STOCK, stockLevel } from "@/lib/store/products";
+import { useProducts, productsApi, stockLevel } from "@/lib/store/products";
 import { useQueryParam } from "@/lib/useQuery";
 import { useUI } from "@/lib/store/ui";
 import { int, money, cn } from "@/lib/format";
@@ -21,7 +21,8 @@ import { productProfitPercent, unitProfit } from "@/lib/profit";
 type Filter = "todos" | "baixo" | "sem";
 
 function StockCell({ p }: { p: Product }) {
-  const level = stockLevel(p.stock);
+  if (p.service) return <Badge tone="lavanda">Serviço · sem estoque</Badge>;
+  const level = stockLevel(p);
   const pctValue = Math.min(100, (p.stock / 120) * 100);
   return (
     <div className="flex items-center gap-3">
@@ -71,7 +72,7 @@ function ProductsInner() {
   }, [novo, clearNovo]);
 
   const counts = useMemo(
-    () => ({ todos: products.length, baixo: products.filter((p) => p.stock > 0 && p.stock <= LOW_STOCK).length, sem: products.filter((p) => p.stock === 0).length }),
+    () => ({ todos: products.length, baixo: products.filter((p) => stockLevel(p) === "baixo").length, sem: products.filter((p) => stockLevel(p) === "sem").length }),
     [products],
   );
   const filtered = useMemo(
@@ -80,7 +81,7 @@ function ProductsInner() {
         (p) =>
           matches(q, p.name, p.category) &&
           (!cat || p.category === cat) &&
-          (filter === "todos" || (filter === "baixo" ? p.stock > 0 && p.stock <= LOW_STOCK : p.stock === 0)),
+          (filter === "todos" || (filter === "baixo" ? stockLevel(p) === "baixo" : stockLevel(p) === "sem")),
       ),
     [products, q, filter, cat],
   );
@@ -93,7 +94,7 @@ function ProductsInner() {
     stock: (p) => p.stock,
   });
 
-  const lowest = products.filter((p) => p.stock > 0 && p.stock <= LOW_STOCK).sort((a, b) => a.stock - b.stock)[0];
+  const lowest = products.filter((p) => stockLevel(p) === "baixo").sort((a, b) => a.stock - b.stock)[0];
   const tipId = lowest ? `prod-low-${lowest.id}-${lowest.stock}` : "";
 
   if (loading) return <PageSkeleton />;

@@ -8,7 +8,8 @@ import { useDB } from "@/lib/store/db";
 import { useAuth } from "@/lib/store/auth";
 import { useUI } from "@/lib/store/ui";
 import { STAGES } from "@/lib/store/customers";
-import { LOW_STOCK } from "@/lib/store/products";
+import { stockLevelOf } from "@/lib/domain/stock";
+import { useSales } from "@/lib/store/sales";
 import { dailyTotals, inMonth, monthlyProfit, monthlyTotals, sumSales, useAlerts, usePeriod } from "@/lib/insights";
 import { profitPercent, sumSalesProfit } from "@/lib/profit";
 import { ProfitLine, profitPct } from "@/components/ui/Profit";
@@ -18,6 +19,8 @@ import { Avatar, Badge, Callout, Card, CardHeader, CountUp, EmptyState, PageSkel
 import { ToneProvider } from "@/components/ui/tone";
 import { Donut, MonthBars, Sparkline } from "@/components/charts/Charts";
 import { Checklist } from "@/components/features/onboarding/Checklist";
+import { ProfileWidgets } from "@/components/features/dashboard/ProfileWidgets";
+import { FeatureGate } from "@/components/layout/LockedModuleModal";
 import { PeriodPicker } from "@/components/layout/Topbar";
 
 function Delta({ value, dark, suffix = "vs. mês anterior" }: { value: number | null; dark?: boolean; suffix?: string }) {
@@ -65,7 +68,7 @@ function Kpi({ icon, label, value, format, sub, spark, dark, sparkColor }: { ico
 export default function DashboardPage() {
   const loading = useSimulatedLoading(420);
   const session = useAuth((s) => s.session);
-  const sales = useDB((s) => s.sales);
+  const sales = useSales();
   const customers = useDB((s) => s.customers);
   const products = useDB((s) => s.products);
   const purchases = useDB((s) => s.purchases);
@@ -164,7 +167,7 @@ export default function DashboardPage() {
   }, [sales, customers, products, purchases, month, year]);
 
   const hello = `${greeting()}, ${firstName(session?.name ?? "")}.`;
-  const lowCount = products.filter((p) => p.stock <= LOW_STOCK).length;
+  const lowCount = products.filter((p) => stockLevelOf(p) !== "ok").length;
   const dueAlerts = alerts.filter((a) => a.id.startsWith("due-"));
   const tipId = `dash-${lowCount}-${dueAlerts.length}`;
   const showTip = (lowCount > 0 || dueAlerts.length > 0) && !dismissed.includes(tipId);
@@ -231,6 +234,12 @@ export default function DashboardPage() {
 
       <StaggerItem>
         <Checklist />
+      </StaggerItem>
+
+      <StaggerItem>
+        <FeatureGate feature="dashboard-completo" title="Painel completo: lucro, estoque e caixa">
+          <ProfileWidgets />
+        </FeatureGate>
       </StaggerItem>
 
       <StaggerItem>

@@ -30,6 +30,8 @@ interface AuthState {
   signup: (a: Account) => Promise<Session>;
   updateProfile: (patch: Partial<Pick<Session, "name" | "business" | "phone" | "email">>) => void;
   logout: () => void;
+  /** Confirma a senha do dono logado (aprovação de pagamentos) */
+  verifyPassword: (password: string) => Promise<boolean>;
 }
 
 export class AuthError extends Error {}
@@ -96,6 +98,13 @@ export const useAuth = create<AuthState>()(
       logout() {
         sessionStorage.removeItem(TAB_KEY);
         set({ session: null });
+      },
+      async verifyPassword(password) {
+        await delay(500);
+        const s = get().session;
+        if (!s) return false;
+        if (s.email === DEMO.email) return password === DEMO.password;
+        return get().accounts.some((a) => a.email === s.email && a.password === password);
       },
     }),
     { name: "evo-auth", storage: createJSONStorage(() => localStorage) },

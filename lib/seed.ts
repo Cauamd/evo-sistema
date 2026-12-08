@@ -1,5 +1,6 @@
-import type { Customer, Product, Purchase, Sale, Supplier } from "./types";
+import type { CashSession, Customer, Product, Purchase, Sale, StockMovement, Supplier } from "./types";
 import { completeCNPJ, completeCPF } from "./validators";
+import { CATEGORIES_BY_TYPE, type BusinessType } from "./business";
 
 /** PRNG determinístico (mulberry32): o seed sai igual em toda máquina */
 function rng(seed: number) {
@@ -23,13 +24,18 @@ export interface SeedData {
   categories: string[];
   /** Formas de pagamento das compras (iniciais + as escritas em "Outro…") */
   paymentMethods: string[];
+  /** Histórico de entradas, saídas, ajustes e perdas do estoque */
+  stockMovements: StockMovement[];
+  /** Caixas abertos e fechados (o aberto é o que não tem closedAt) */
+  cashSessions: CashSession[];
 }
 
 export const DEFAULT_CATEGORIES = ["Embalagens", "Alimentos", "Bebidas", "Roupas e acessórios", "Beleza e cuidados", "Eletrônicos", "Casa e decoração"];
 export const DEFAULT_PAYMENTS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Boleto", "Transferência"];
 
-// [nome, categoria, custo, venda, estoque]. Margens variadas; saco zip e etiqueta com margem baixa.
-const PRODUCTS: [string, string, number, number, number][] = [
+// [nome, categoria, custo, venda, estoque, serviço?]. Margens variadas; saco zip e etiqueta com margem baixa.
+type CatalogRow = [string, string, number, number, number, boolean?];
+const PRODUCTS: CatalogRow[] = [
   ["Caixa de papelão P (16×11×6)", "Embalagens", 0.95, 1.9, 240],
   ["Caixa de papelão M (27×18×9)", "Embalagens", 1.6, 3.2, 90],
   ["Caixa de papelão G (40×30×20)", "Embalagens", 3.1, 5.8, 4],
@@ -46,6 +52,84 @@ const PRODUCTS: [string, string, number, number, number][] = [
   ["Laço de cetim pronto (pct 20)", "Casa e decoração", 6.2, 12.9, 45],
   ["Tag para roupa com barbante (pct 100)", "Roupas e acessórios", 8.4, 19.9, 30],
 ];
+
+const S = true; // serviço
+
+/** Catálogo de exemplo coerente com o tipo de negócio do onboarding */
+const CATALOGS: Partial<Record<BusinessType, CatalogRow[]>> = {
+  alimentacao: [
+    ["Brigadeiro gourmet", "Doces", 0.9, 3.5, 120],
+    ["Bolo de pote", "Doces", 3.2, 9, 18],
+    ["Coxinha (cento)", "Salgados", 38, 85, 6],
+    ["Kibe (cento)", "Salgados", 35, 80, 4],
+    ["Bolo de aniversário 1 kg", "Bolos e tortas", 28, 75, 0],
+    ["Torta de limão", "Bolos e tortas", 22, 55, 3],
+    ["Marmita P", "Marmitas", 9, 18, 25],
+    ["Marmita G", "Marmitas", 11.5, 22, 30],
+    ["Suco natural 500 ml", "Bebidas", 2.8, 8, 40],
+    ["Refrigerante lata", "Bebidas", 2.9, 6, 48],
+    ["Caixa para doces (pct 50)", "Embalagens", 14, 25, 10],
+  ],
+  "beleza-saude": [
+    ["Corte feminino", "Cabelo", 8, 70, 0, S],
+    ["Escova", "Cabelo", 5, 45, 0, S],
+    ["Coloração", "Cabelo", 35, 160, 0, S],
+    ["Manicure", "Unhas", 4, 35, 0, S],
+    ["Pedicure", "Unhas", 5, 40, 0, S],
+    ["Alongamento em gel", "Unhas", 22, 150, 0, S],
+    ["Limpeza de pele", "Estética", 18, 120, 0, S],
+    ["Design de sobrancelha", "Estética", 3, 40, 0, S],
+    ["Shampoo profissional 300 ml", "Produtos de revenda", 28, 59, 12],
+    ["Máscara de hidratação", "Produtos de revenda", 34, 79, 4],
+    ["Esmalte", "Produtos de revenda", 3.5, 9, 60],
+  ],
+  servicos: [
+    ["Instalação de ar-condicionado", "Instalação", 60, 350, 0, S],
+    ["Limpeza de ar-condicionado", "Manutenção", 25, 180, 0, S],
+    ["Visita técnica", "Manutenção", 10, 90, 0, S],
+    ["Consultoria (hora)", "Consultoria", 0, 150, 0, S],
+    ["Tubulação de cobre (metro)", "Materiais", 38, 65, 40],
+    ["Suporte para condensadora", "Materiais", 45, 95, 6],
+    ["Gás R410A (kg)", "Materiais", 85, 160, 3],
+  ],
+  oficina: [
+    ["Troca de óleo", "Mão de obra", 0, 60, 0, S],
+    ["Alinhamento e balanceamento", "Mão de obra", 8, 120, 0, S],
+    ["Revisão completa", "Revisão", 20, 380, 0, S],
+    ["Diagnóstico eletrônico", "Diagnóstico", 0, 150, 0, S],
+    ["Óleo 5W30 (litro)", "Peças", 28, 49, 36],
+    ["Filtro de óleo", "Peças", 18, 39, 14],
+    ["Pastilha de freio (jogo)", "Peças", 62, 129, 5],
+    ["Palheta do limpador", "Acessórios", 22, 45, 0],
+    ["Lâmpada H4", "Acessórios", 15, 35, 20],
+  ],
+  producao: [
+    ["Caneca personalizada", "Peças prontas", 14, 39, 30],
+    ["Camiseta estampada", "Peças prontas", 22, 59, 24],
+    ["Quadro decorativo 30×40", "Peças prontas", 28, 89, 8],
+    ["Vela aromática", "Peças prontas", 9, 32, 40],
+    ["Chaveiro personalizado", "Peças prontas", 3, 15, 110],
+    ["Kit festa (10 peças)", "Kits", 35, 120, 5],
+    ["Topo de bolo personalizado", "Sob encomenda", 6, 35, 0],
+    ["Embalagem para presente", "Embalagens", 2.5, 6, 80],
+  ],
+  autonomo: [
+    ["Identidade visual", "Projetos", 0, 1200, 0, S],
+    ["Pacote de 10 posts", "Pacotes", 0, 450, 0, S],
+    ["Hora de consultoria", "Horas", 0, 150, 0, S],
+    ["Landing page simples", "Projetos", 0, 900, 0, S],
+    ["Manutenção mensal de site", "Pacotes", 0, 300, 0, S],
+    ["Ensaio fotográfico", "Projetos", 40, 600, 0, S],
+  ],
+};
+
+export const catalogFor = (type: BusinessType | null | undefined): CatalogRow[] => (type && CATALOGS[type]) || PRODUCTS;
+
+/** Categorias iniciais: as do tipo de negócio + as que o catálogo de exemplo usa */
+export function categoriesFor(type: BusinessType | null | undefined, catalog = catalogFor(type)) {
+  const base = type ? CATEGORIES_BY_TYPE[type] : DEFAULT_CATEGORIES;
+  return [...new Set([...base, ...catalog.map((r) => r[1])])];
+}
 
 const CUSTOMERS: [string, string, string, string][] = [
   ["Mariana Okada", "Marília", "Centro", "Rua Nove de Julho"],
@@ -73,7 +157,9 @@ const DDD: Record<string, string> = {
 
 const pad = (n: number, l: number) => String(n).padStart(l, "0");
 
-export function buildSeed(now = new Date()): SeedData {
+export function buildSeed(now = new Date(), businessType: BusinessType | null = null): SeedData {
+  const catalog = catalogFor(businessType);
+  const isDefault = catalog === PRODUCTS;
   const r = rng(20261206);
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
   const between = (a: number, b: number) => a + Math.floor(r() * (b - a + 1));
@@ -84,7 +170,8 @@ export function buildSeed(now = new Date()): SeedData {
     return x.toISOString();
   };
 
-  const products: Product[] = PRODUCTS.map(([name, category, cost, price, stock], i) => ({
+  const products: Product[] = catalog.map(([name, category, cost, price, stock, service], i) => ({
+    ...(service ? { service: true } : {}),
     id: `p${i + 1}`,
     name,
     category,
@@ -147,7 +234,7 @@ export function buildSeed(now = new Date()): SeedData {
         const p = pick(products);
         if (used.has(p.id)) continue;
         used.add(p.id);
-        const bulk = p.price < 3 ? between(20, 120) : p.price < 10 ? between(5, 40) : between(1, 6);
+        const bulk = p.service ? (p.price >= 300 ? 1 : between(1, 2)) : p.price < 3 ? between(20, 120) : p.price < 10 ? between(5, 40) : between(1, 6);
         const unitPrice = Math.round(p.price * (r() < 0.2 ? 0.92 : 1) * 100) / 100;
         // custo de antes de 6 meses era ~6% menor (o lucro antigo fica gravado na venda)
         const unitCost = Math.round(p.cost * (d > 180 ? 0.94 : 1) * 100) / 100;
@@ -172,7 +259,9 @@ export function buildSeed(now = new Date()): SeedData {
   }
   for (const p of products) p.priceHistory = p.priceHistory.slice(-12);
 
-  const suppliers: Supplier[] = [
+  const suppliers: Supplier[] = !isDefault
+    ? genericSuppliers(daysAgo)
+    : [
     {
       id: "f1",
       name: "Embalagens Paulista",
@@ -219,11 +308,13 @@ export function buildSeed(now = new Date()): SeedData {
       createdAt: daysAgo(90),
       items: [{ id: "fi8", name: "Papel de seda colorido", channel: "outro", url: "" }],
     },
-  ];
+      ];
 
   const purchases: Purchase[] = [];
   let pcode = 500;
-  const pTemplates: [string, string, number | undefined, [string, number, number, string?][]][] = [
+  const pTemplates: PurchaseTemplate[] = !isDefault
+    ? genericTemplates(products)
+    : [
     ["f1", "Boleto", undefined, [["Caixa de papelão M", 200, 1.6, "p2"], ["Fita adesiva 45mm", 24, 2.4, "p11"]]],
     ["f2", "Pix", undefined, [["Sacola kraft com alça P", 300, 0.8, "p5"]]],
     ["f3", "Cartão de crédito", 3, [["Etiqueta térmica 100×150", 10, 28.9, "p12"]]],
@@ -232,8 +323,8 @@ export function buildSeed(now = new Date()): SeedData {
     ["f4", "Dinheiro", undefined, [["Papel de seda (pct 50)", 20, 9.5, "p13"], ["Laço de cetim pronto", 30, 6.2, "p14"]]],
     ["f3", "Cartão de crédito", 2, [["Plástico bolha 1m × 10m", 15, 12.5, "p10"]]],
     ["f1", "Transferência", undefined, [["Envelope de segurança 26×36", 500, 0.35, "p8"]]],
-  ];
-  const offsets = [150, 120, 95, 70, 40, 18, 9, 3];
+      ];
+  const offsets = [150, 120, 95, 70, 40, 18, 9, 3].slice(-pTemplates.length);
   pTemplates.forEach(([supplierId, payment, installments, its], i) => {
     const items = its.map(([name, qty, unitPrice, productId]) => ({ name, qty, unitPrice, productId }));
     const total = Math.round(items.reduce((s, it) => s + it.qty * it.unitPrice, 0) * 100) / 100;
@@ -263,8 +354,13 @@ export function buildSeed(now = new Date()): SeedData {
     suppliers,
     purchases,
     counters: { sale: code, purchase: pcode },
-    categories: [...DEFAULT_CATEGORIES],
+    categories: categoriesFor(businessType, catalog),
     paymentMethods: [...DEFAULT_PAYMENTS],
+    // o histórico começa com o saldo atual de cada item (as vendas de exemplo são anteriores ao controle)
+    stockMovements: products
+      .filter((p) => !p.service && p.stock > 0)
+      .map((p, i) => ({ id: `mv-seed-${i}`, productId: p.id, type: "entrada" as const, delta: p.stock, balance: p.stock, reason: "Saldo inicial", date: daysAgo(30) })),
+    cashSessions: [],
   };
 }
 
@@ -285,5 +381,26 @@ export function emptyData(): SeedData {
     counters: { sale: 1000, purchase: 500 },
     categories: [...DEFAULT_CATEGORIES],
     paymentMethods: [...DEFAULT_PAYMENTS],
+    stockMovements: [],
+    cashSessions: [],
   };
+}
+
+type PurchaseTemplate = [string, string, number | undefined, [string, number, number, string?][]];
+
+function genericSuppliers(daysAgo: (d: number) => string): Supplier[] {
+  return [
+    { id: "f1", name: "Distribuidora Central", phone: "(14) 3422-1180", notes: "Entrega em 2 dias úteis. Pedido mínimo de R$ 200.", link: "", createdAt: daysAgo(280), items: [] },
+    { id: "f2", name: "Atacado Bom Preço", phone: "(14) 99701-3344", notes: "Dá para retirar no local. Aceita Pix.", link: "", createdAt: daysAgo(160), items: [] },
+  ];
+}
+
+/** Compras de exemplo com os itens que têm estoque (serviço não se compra) */
+function genericTemplates(products: Product[]): PurchaseTemplate[] {
+  const stocked = products.filter((p) => !p.service);
+  const payments = ["Boleto", "Pix", "Cartão de crédito", "Pix", "Dinheiro", "Transferência"];
+  return stocked.slice(0, 6).map((p, i) => {
+    const qty = p.cost < 5 ? 100 : p.cost < 20 ? 30 : 10;
+    return [i % 2 ? "f2" : "f1", payments[i], payments[i] === "Cartão de crédito" ? 2 : undefined, [[p.name, qty, p.cost, p.id]]];
+  });
 }

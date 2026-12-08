@@ -6,7 +6,12 @@ import { motion } from "framer-motion";
 import { Compass, Database, ListChecks, LogOut, RotateCcw, Sparkle, Trash2, User } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/store/auth";
-import { useUI } from "@/lib/store/ui";
+import { EMPTY_ONBOARDING, useUI } from "@/lib/store/ui";
+import { useProfile } from "@/lib/store/profile";
+import { teamApi } from "@/lib/store/team";
+import { BusinessProfileCard } from "@/components/features/settings/BusinessProfileCard";
+import { PlanActivationCard } from "@/components/features/settings/PlanActivationCard";
+import { PlanFeaturesCard } from "@/components/features/settings/PlanFeaturesCard";
 import { db } from "@/lib/store/db";
 import { PLAN_LABEL, modulesForPlan } from "@/lib/plans";
 import { maskPhone, onlyDigits, cn } from "@/lib/format";
@@ -17,7 +22,7 @@ import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { Card, CardHeader, ConfirmDialog, PageHeader, SectionTag, Stagger, StaggerItem } from "@/components/ui/primitives";
 
-const PLAN_IDS: PlanId[] = ["teste", "essencial", "pro", "completo"];
+const PLAN_IDS: PlanId[] = ["teste", "essencial", "pro", "completo", "deluxe"];
 
 function Profile() {
   const session = useAuth((s) => s.session)!;
@@ -158,6 +163,15 @@ export default function SettingsPage() {
           </Card>
         </StaggerItem>
         <StaggerItem className="xl:col-span-2">
+          <PlanActivationCard />
+        </StaggerItem>
+        <StaggerItem className="xl:col-span-2">
+          <PlanFeaturesCard />
+        </StaggerItem>
+        <StaggerItem className="xl:col-span-2">
+          <BusinessProfileCard />
+        </StaggerItem>
+        <StaggerItem className="xl:col-span-2">
           <ListsManager />
         </StaggerItem>
         <StaggerItem className="xl:col-span-2">
@@ -190,11 +204,12 @@ export default function SettingsPage() {
         open={confirm === "sample"}
         onClose={() => setConfirm(null)}
         onConfirm={() => {
-          db.resetToSample();
+          db.resetToSample(useProfile.getState().businessType);
+          teamApi.resetToSample(useProfile.getState().teamSize);
           toast.success("Dados de exemplo restaurados");
         }}
         title="Restaurar dados de exemplo?"
-        description="Clientes, produtos, vendas, fornecedores, compras, categorias e formas de pagamento voltam para o exemplo."
+        description="Clientes, produtos, vendas, estoque, caixa, equipe, fornecedores, compras, categorias e formas de pagamento voltam para o exemplo."
         impact="Tudo o que você cadastrou ou mudou será substituído. Não dá para desfazer."
         confirmLabel="Restaurar exemplo"
       />
@@ -203,7 +218,8 @@ export default function SettingsPage() {
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           db.resetToEmpty();
-          set({ onboarding: { produto: false, cliente: false, venda: false, fornecedor: false }, checklistHidden: false, checklistCollapsed: false });
+          teamApi.resetToEmpty();
+          set({ onboarding: { ...EMPTY_ONBOARDING }, checklistHidden: false, checklistCollapsed: false });
           toast.success("Tudo limpo. Comece pelo primeiro produto.");
         }}
         title="Começar do zero?"

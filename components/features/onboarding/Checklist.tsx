@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useVocab } from "@/lib/profile";
+import { useProfile } from "@/lib/store/profile";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check, ChevronDown, X } from "lucide-react";
 import { useUI, type OnboardingStep } from "@/lib/store/ui";
@@ -9,15 +11,30 @@ import { ProgressBar } from "@/components/ui/primitives";
 import { confetti } from "@/components/ui/Confetti";
 import { cn } from "@/lib/format";
 
-const ITEMS: { id: OnboardingStep; label: string; href: string; time: string }[] = [
-  { id: "produto", label: "Cadastrar um produto", href: "/produtos?novo=1", time: "20 s" },
-  { id: "cliente", label: "Cadastrar um cliente", href: "/clientes?novo=1", time: "30 s" },
-  { id: "venda", label: "Registrar a primeira venda", href: "/vendas?nova=1", time: "1 min" },
-  { id: "fornecedor", label: "Cadastrar um fornecedor", href: "/fornecedores?novo=1", time: "30 s" },
-];
+type Item = { id: OnboardingStep; label: string; href: string; time: string };
+
+/** Os 3 primeiros são iguais para todo mundo; o 4º depende do perfil do negócio */
+function useItems(): Item[] {
+  const vocab = useVocab();
+  const pains = useProfile((s) => s.pains);
+  const channels = useProfile((s) => s.salesChannels);
+  const teamSize = useProfile((s) => s.teamSize);
+  return useMemo(() => {
+    const items: Item[] = [
+      { id: "produto", label: `Cadastrar um ${vocab.product}`, href: "/produtos?novo=1", time: "20 s" },
+      { id: "cliente", label: `Cadastrar um ${vocab.customer}`, href: "/clientes?novo=1", time: "30 s" },
+      { id: "venda", label: "Registrar a primeira venda", href: "/vendas?nova=1", time: "1 min" },
+    ];
+    if (pains.includes("equipe") || (teamSize && teamSize !== "so-eu")) items.push({ id: "funcionario", label: "Cadastrar um funcionário", href: "/equipe?novo=1", time: "40 s" });
+    else if (pains.includes("lucro") || channels.includes("balcao")) items.push({ id: "caixa", label: "Abrir o caixa do dia", href: "/caixa?abrir=1", time: "15 s" });
+    else items.push({ id: "fornecedor", label: "Cadastrar um fornecedor", href: "/fornecedores?novo=1", time: "30 s" });
+    return items;
+  }, [vocab, pains, channels, teamSize]);
+}
 
 /** "Primeiros passos": recolhível, marca sozinho, comemora ao completar */
 export function Checklist() {
+  const ITEMS = useItems();
   const onboarding = useUI((s) => s.onboarding);
   const collapsed = useUI((s) => s.checklistCollapsed);
   const hidden = useUI((s) => s.checklistHidden);

@@ -3,6 +3,22 @@
 import type { ID, Purchase, PurchaseItem, PurchaseStatus } from "../types";
 import { db, useDB } from "./db";
 import { listsApi } from "./lists";
+import { uid } from "../format";
+import { applyStockChanges } from "../domain/stock";
+
+/** Entrada no estoque (com histórico) + custo novo, a partir dos itens de uma compra */
+function receiveIntoStock(p: Pick<Purchase, "id" | "code" | "items">, addToStock: boolean, updateCost: boolean) {
+  const delta = addToStock ? stockDelta(p.items) : new Map<ID, number>();
+  const costs = new Map<ID, number>();
+  if (updateCost) for (const it of p.items) if (it.productId) costs.set(it.productId, it.unitPrice);
+  const changes = [...delta].map(([productId, qty]) => ({ productId, delta: qty, type: "compra" as const, reason: `Compra #${p.code}`, refId: p.id }));
+  const r = applyStockChanges(db.get().products, changes, new Date().toISOString(), () => uid("mv"));
+  db.set((s) => ({
+    stockMovements: [...s.stockMovements, ...r.movements],
+    products: r.products.map((pr) => (costs.has(pr.id) ? { ...pr, cost: costs.get(pr.id)! } : pr)),
+  }));
+  return [...delta.values()].reduce((a, b) => a + b, 0);
+}
 
 export interface PurchaseInput {
   supplierId: ID;
@@ -36,16 +52,8 @@ export const purchasesApi = {
       code,
       total: Math.round(input.items.reduce((s, it) => s + it.qty * it.unitPrice, 0) * 100) / 100,
     };
-    const delta = input.received ? stockDelta(input.items) : new Map<ID, number>();
-    const costs = new Map<ID, number>();
-    if (input.received && updateCost) for (const it of input.items) if (it.productId) costs.set(it.productId, it.unitPrice);
-    db.set((s) => ({
-      purchases: [...s.purchases, p],
-      counters: { ...s.counters, purchase: code + 1 },
-      products: s.products.map((pr) =>
-        delta.has(pr.id) || costs.has(pr.id) ? { ...pr, stock: pr.stock + (delta.get(pr.id) ?? 0), cost: costs.get(pr.id) ?? pr.cost } : pr,
-      ),
-    }));
+    db.set((s) => ({ purchases: [...s.purchases, p], counters: { ...s.counters, purchase: code + 1 } }));
+    if (input.received) receiveIntoStock(p, true, updateCost);
     return p;
   },
   setStatus(id: ID, status: PurchaseStatus) {
@@ -59,18 +67,8 @@ export const purchasesApi = {
   receive(id: ID, addToStock: boolean, updateCost = false) {
     const p = db.get().purchases.find((x) => x.id === id);
     if (!p || p.received) return 0;
-    const delta = addToStock ? stockDelta(p.items) : new Map<ID, number>();
-    const costs = new Map<ID, number>();
-    if (updateCost) for (const it of p.items) if (it.productId) costs.set(it.productId, it.unitPrice);
-    db.set((s) => ({
-      purchases: s.purchases.map((x) => (x.id === id ? { ...x, received: true } : x)),
-      products: s.products.map((pr) =>
-        delta.has(pr.id) || costs.has(pr.id)
-          ? { ...pr, stock: pr.stock + (delta.get(pr.id) ?? 0), cost: costs.get(pr.id) ?? pr.cost }
-          : pr,
-      ),
-    }));
-    return [...delta.values()].reduce((a, b) => a + b, 0);
+    db.set((s) => ({ purchases: s.purchases.map((x) => (x.id === id ? { ...x, received: true } : x)) }));
+    return receiveIntoStock(p, addToStock, updateCost);
   },
   remove(id: ID) {
     const purchase = db.get().purchases.find((p) => p.id === id);

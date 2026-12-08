@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useVocab } from "@/lib/profile";
+import { useProfile } from "@/lib/store/profile";
 import { createPortal } from "react-dom";
 import { useMounted } from "@/lib/useMounted";
 import { usePathname } from "next/navigation";
@@ -17,17 +19,31 @@ interface Step {
   body: string;
 }
 
-const STEPS: Step[] = [
-  { title: "Boas-vindas à Evo", body: "Em 1 minuto eu te mostro onde fica cada coisa. Você pode pular quando quiser." },
-  { target: "kpis", title: "Seu caixa num relance", body: "Quanto entrou no mês e no ano, sua base de clientes e o que falta pagar. Atualiza sozinho a cada venda." },
-  { target: "search", title: "Ache qualquer coisa", body: "Busque cliente, produto ou página. Atalho: Ctrl + K." },
-  { target: "nav-vendas", title: "Registre uma venda", body: "Escolha o cliente e os produtos. O estoque baixa sozinho e o preço fica no histórico." },
-  { target: "checklist", title: "Seus primeiros passos", body: "Siga essa lista para deixar o sistema com a cara do seu negócio. Cada item marca sozinho." },
-];
+/** Passos montados pelo perfil do negócio: mostra primeiro o que a pessoa disse que quer resolver */
+function useSteps(): Step[] {
+  const vocab = useVocab();
+  const pains = useProfile((s) => s.pains);
+  const teamSize = useProfile((s) => s.teamSize);
+  return useMemo(() => {
+    const steps: Step[] = [
+      { title: "Boas-vindas à Evo", body: "Em 1 minuto eu te mostro onde fica cada coisa. Você pode pular quando quiser." },
+      { target: "kpis", title: "Seu caixa num relance", body: `Quanto entrou no mês e no ano, seus ${vocab.customers} e o que falta pagar. Atualiza sozinho a cada venda.` },
+      { target: "search", title: "Ache qualquer coisa", body: `Busque ${vocab.customer}, ${vocab.product} ou página. Atalho: Ctrl + K.` },
+      { target: "nav-vendas", title: "Registre uma venda", body: `Escolha o ${vocab.customer} e os ${vocab.products}. O estoque baixa sozinho e o dinheiro cai no caixa aberto.` },
+    ];
+    if (pains.includes("estoque")) steps.push({ target: "nav-estoque", title: "Estoque sob controle", body: "Entradas, saídas, perdas e o aviso quando algo está acabando." });
+    if (pains.includes("lucro")) steps.push({ target: "nav-caixa", title: "Caixa e lucro do dia", body: "Abra o caixa de manhã e feche à noite: você vê quanto vendeu e quanto lucrou." });
+    if (pains.includes("equipe") || (teamSize && teamSize !== "so-eu")) steps.push({ target: "nav-equipe", title: "Equipe e pagamentos", body: "Cadastre quem trabalha com você, a comissão e o dia de pagar. Eu te lembro na véspera." });
+    if (pains.includes("contatos") || pains.includes("cobrar")) steps.push({ target: "nav-clientes", title: `Seus ${vocab.customers}`, body: "Contato, histórico de compras e quem ainda está devendo." });
+    steps.push({ target: "checklist", title: "Seus primeiros passos", body: "Siga essa lista para deixar o sistema com a cara do seu negócio. Cada item marca sozinho." });
+    return steps;
+  }, [vocab, pains, teamSize]);
+}
 
 const PAD = 8;
 
 export function Tour() {
+  const STEPS = useSteps();
   const mounted = useMounted();
   const open = useUI((s) => s.tourOpen);
   const set = useUI((s) => s.set);
@@ -78,7 +94,7 @@ export function Tour() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [active, close]);
+  }, [active, close, STEPS.length]);
 
   if (!mounted) return null;
 

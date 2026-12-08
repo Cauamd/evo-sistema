@@ -2,10 +2,12 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { ModuleId, PlanId } from "../types";
-import { modulesForPlan } from "../plans";
+import type { ModuleId, ModuleLevel, PlanId } from "../types";
+import { hasFeature, hasModule, levelFor, type FeatureId } from "../plans";
 
-export type OnboardingStep = "produto" | "cliente" | "venda" | "fornecedor";
+export type OnboardingStep = "produto" | "cliente" | "venda" | "fornecedor" | "funcionario" | "caixa";
+
+export const EMPTY_ONBOARDING: Record<OnboardingStep, boolean> = { produto: false, cliente: false, venda: false, fornecedor: false, funcionario: false, caixa: false };
 
 interface UIState {
   sidebarCollapsed: boolean;
@@ -34,7 +36,7 @@ export const useUI = create<UIState>()(
       sidebarCollapsed: false,
       plan: "teste",
       trialStartedAt: new Date().toISOString(),
-      onboarding: { produto: false, cliente: false, venda: false, fornecedor: false },
+      onboarding: { ...EMPTY_ONBOARDING },
       checklistCollapsed: false,
       checklistHidden: false,
       tourDone: false,
@@ -60,6 +62,9 @@ export const useUI = create<UIState>()(
   ),
 );
 
-export const useHasModule = (m: ModuleId) => useUI((s) => modulesForPlan(s.plan).includes(m));
+export const useHasModule = (m: ModuleId, level: ModuleLevel = "basico") => useUI((s) => hasModule(s.plan, m, level));
+export const useModuleLevel = (m: ModuleId) => useUI((s) => levelFor(s.plan, m));
 
 export const TRIAL_DAYS = 14;
+
+export const useHasFeature = (f: FeatureId) => useUI((s) => hasFeature(s.plan, f));

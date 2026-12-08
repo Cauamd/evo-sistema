@@ -1,6 +1,6 @@
 "use client";
 
-import { useDB } from "@/lib/store/db";
+import { guardLimit } from "@/lib/store/limits";
 import { sumSalesProfit } from "@/lib/profit";
 import { ProfitLine } from "@/components/ui/Profit";
 import Link from "next/link";
@@ -55,7 +55,7 @@ const columnJump: KeyboardCoordinateGetter = (event, { context: { droppableRects
 const stageName = (id: unknown) => STAGES.find((s) => s.id === id)?.label ?? "";
 
 function CardBody({ c, total, lifted }: { c: Customer; total: number; lifted?: boolean }) {
-  const sales = useDB((st) => st.sales);
+  const sales = useSales();
   const profit = useMemo(() => sumSalesProfit(sales.filter((x) => x.customerId === c.id)), [sales, c.id]);
   const days = daysBetween(c.stageSince, new Date());
   const stale = c.stage === "conversando" && days >= 5;
@@ -169,6 +169,7 @@ function QuickCustomer({ open, onClose }: { open: boolean; onClose: () => void }
     if (phone && onlyDigits(phone).length < 10) er.phone = "Telefone com DDD, ex.: (14) 99112-1573";
     setErr(er);
     if (Object.keys(er).length) return;
+    if (!guardLimit("clientes")) return;
     const c = customersApi.create({ name: name.trim(), phone, email: "", cpf: "", cnpj: "", cep: "", street: "", number: "", district: "", city: "", stage: "conversando" });
     toast.success("Cliente cadastrado", { description: `${c.name} entrou em Conversando.` });
     close();

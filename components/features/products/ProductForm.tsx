@@ -1,5 +1,6 @@
 "use client";
 
+import { guardLimit } from "@/lib/store/limits";
 import { useEffect } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,19 +8,20 @@ import { AlertTriangle, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
+import { Checkbox, Field, Input } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { CreatableSelect } from "@/components/ui/CreatableSelect";
 import { CountUp } from "@/components/ui/primitives";
 import { profitPct } from "@/components/ui/Profit";
 import { productSchema, type ProductValues } from "@/lib/validators";
-import { productsApi } from "@/lib/store/products";
+import { LOW_STOCK, productsApi } from "@/lib/store/products";
+import { useVocab } from "@/lib/profile";
 import { useCategories } from "@/lib/store/lists";
 import { productProfitPercent, unitProfit } from "@/lib/profit";
 import { cn, int, money } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
-const EMPTY: ProductValues = { name: "", category: "Embalagens", cost: 0, price: 0, stock: 0 };
+const EMPTY: ProductValues = { name: "", category: "", cost: 0, price: 0, stock: 0, minStock: LOW_STOCK, service: false };
 
 /** Bloco que mostra o lucro enquanto a pessoa digita os preços */
 function LiveProfit({ cost, price, stock }: { cost: number; price: number; stock: number }) {
@@ -69,6 +71,7 @@ function LiveProfit({ cost, price, stock }: { cost: number; price: number; stock
 
 export function ProductForm({ open, onClose, product }: { open: boolean; onClose: () => void; product?: Product | null }) {
   const categories = useCategories();
+  const vocab = useVocab();
   const {
     register,
     handleSubmit,
@@ -78,11 +81,16 @@ export function ProductForm({ open, onClose, product }: { open: boolean; onClose
   } = useForm<ProductValues>({ resolver: zodResolver(productSchema), defaultValues: EMPTY });
 
   useEffect(() => {
-    if (open) reset(product ? { name: product.name, category: product.category, cost: product.cost, price: product.price, stock: product.stock } : EMPTY);
+    if (open) reset(
+        product
+          ? { name: product.name, category: product.category, cost: product.cost, price: product.price, stock: product.stock, minStock: product.minStock ?? LOW_STOCK, service: !!product.service }
+          : { ...EMPTY, service: vocab.product === "serviço", category: categories[0] ?? "" },
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir o modal
   }, [open, product, reset]);
 
-  const [cost, price, stock, name, category] = useWatch({ control, name: ["cost", "price", "stock", "name", "category"] });
-  const canSave = cost > 0 && price > 0 && Number.isInteger(stock) && stock >= 0 && name.trim().length >= 2 && category.trim().length > 0;
+  const [cost, price, stock, name, category, service] = useWatch({ control, name: ["cost", "price", "stock", "name", "category", "service"] });
+  const canSave = (service ? cost >= 0 : cost > 0) && price > 0 && (service || (Number.isInteger(stock) && stock >= 0)) && name.trim().length >= 2 && category.trim().length > 0;
 
   const onSubmit = async (v: ProductValues) => {
     await new Promise((r) => setTimeout(r, 250));
@@ -90,6 +98,7 @@ export function ProductForm({ open, onClose, product }: { open: boolean; onClose
       productsApi.update(product.id, v);
       toast.success("Produto salvo");
     } else {
+      if (!guardLimit("produtos")) return;
       productsApi.create(v);
       toast.success("Produto cadastrado", { description: v.name });
     }
@@ -100,7 +109,7 @@ export function ProductForm({ open, onClose, product }: { open: boolean; onClose
     <Modal
       open={open}
       onClose={onClose}
-      title={product ? "Editar produto" : "Novo produto"}
+      title={product ? `Editar ${vocab.product}` : `Novo ${vocab.product}`}
       description={product ? undefined : "Nome, preços e quanto você tem em estoque. O lucro aparece enquanto você digita."}
       footer={
         <>
@@ -108,7 +117,7 @@ export function ProductForm({ open, onClose, product }: { open: boolean; onClose
             Cancelar
           </Button>
           <Button variant="primary" type="submit" form="product-form" loading={isSubmitting} disabled={!canSave}>
-            {product ? "Salvar" : "Cadastrar produto"}
+            {product ? "Salvar" : `Cadastrar ${vocab.product}`}
           </Button>
         </>
       }
@@ -141,10 +150,24 @@ export function ProductForm({ open, onClose, product }: { open: boolean; onClose
         <Field label="Preço de venda (valor unitário)" htmlFor="p-price" error={errors.price?.message} hint="Quanto você cobra por unidade">
           <Controller control={control} name="price" render={({ field }) => <MoneyInput id="p-price" value={field.value} onChange={field.onChange} invalid={!!errors.price} />} />
         </Field>
-        <LiveProfit cost={cost} price={price} stock={stock} />
-        <Field label="Quantidade em estoque" htmlFor="p-stock" error={errors.stock?.message} hint="Em unidades" className="sm:col-span-2">
-          <Input id="p-stock" type="number" inputMode="numeric" min={0} step={1} className="t-data" invalid={!!errors.stock} {...register("stock", { valueAsNumber: true })} />
-        </Field>
+        <LiveProfit cost={cost} price={price} stock={service ? 0 : stock} />
+        <Controller
+          control={control}
+          name="service"
+          render={({ field }) => (
+            <Checkbox className="sm:col-span-2" checked={field.value} onChange={field.onChange} label="É um serviço (não tem estoque para controlar)" />
+          )}
+        />
+        {!service && (
+          <>
+            <Field label="Quantidade em estoque" htmlFor="p-stock" error={errors.stock?.message} hint={product ? "Mudar aqui vira um ajuste no histórico" : "Em unidades"}>
+              <Input id="p-stock" type="number" inputMode="numeric" min={0} step={1} className="t-data" invalid={!!errors.stock} {...register("stock", { valueAsNumber: true })} />
+            </Field>
+            <Field label="Estoque mínimo" htmlFor="p-min" error={errors.minStock?.message} hint="Abaixo disso eu te aviso">
+              <Input id="p-min" type="number" inputMode="numeric" min={0} step={1} className="t-data" invalid={!!errors.minStock} {...register("minStock", { valueAsNumber: true })} />
+            </Field>
+          </>
+        )}
       </form>
     </Modal>
   );

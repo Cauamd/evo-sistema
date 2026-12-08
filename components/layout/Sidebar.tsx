@@ -4,10 +4,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Lock, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { NAV } from "@/lib/nav";
+import { NAV, orderNav } from "@/lib/nav";
 import { useUI } from "@/lib/store/ui";
 import { useAuth } from "@/lib/store/auth";
-import { modulesForPlan } from "@/lib/plans";
+import { minPlanFor, modulesForPlan } from "@/lib/plans";
+import { modulePriority, useVocab } from "@/lib/profile";
+import { useProfile } from "@/lib/store/profile";
+import { useMemo } from "react";
 import { cn } from "@/lib/format";
 import { Cube, LogoHorizontal } from "@/components/brand/Logo";
 import { UpgradeCard } from "./UpgradeCard";
@@ -33,6 +36,11 @@ export function SidebarContent({ collapsed, onNavigate, mobile }: { collapsed: b
   const logout = useAuth((s) => s.logout);
   const openLock = useLockModal((s) => s.open);
   const allowed = modulesForPlan(plan);
+  const vocab = useVocab();
+  const pains = useProfile((s) => s.pains);
+  const channels = useProfile((s) => s.salesChannels);
+  const teamSize = useProfile((s) => s.teamSize);
+  const items = useMemo(() => orderNav(NAV, modulePriority({ pains, salesChannels: channels, teamSize })), [pains, channels, teamSize]);
   const pillId = mobile ? "nav-pill-mobile" : "nav-pill";
 
   return (
@@ -68,7 +76,8 @@ export function SidebarContent({ collapsed, onNavigate, mobile }: { collapsed: b
 
       <nav aria-label="Menu principal" className={cn("scroll-thin-dark flex-1 py-2", collapsed ? "overflow-visible px-3" : "overflow-y-auto px-4")}>
         <ul className="space-y-1">
-          {NAV.map((item) => {
+          {items.map((item) => {
+            const label = vocab.navLabel(item.label);
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
             const locked = !allowed.includes(item.module);
             const Icon = item.icon;
@@ -108,16 +117,16 @@ export function SidebarContent({ collapsed, onNavigate, mobile }: { collapsed: b
                   >
                     <Icon className={cn("h-5 w-5", active && "text-lav-clara")} strokeWidth={1.75} aria-hidden />
                   </motion.span>
-                  {!collapsed && <span className="relative flex-1 truncate">{item.label}</span>}
+                  {!collapsed && <span className="relative flex-1 truncate">{label}</span>}
                   {locked && (
                     <Lock
                       className={cn("relative h-3.5 w-3.5 text-lav-suave/70", collapsed && "absolute right-1.5 top-1.5 h-3 w-3")}
                       strokeWidth={1.75}
-                      aria-label="Fora do seu plano"
+                      aria-label="Fora do seu plano: toque para ver como liberar"
                     />
                   )}
                 </Link>
-                <Tip show={collapsed} label={locked ? `${item.label} · plano Pro` : item.label} />
+                <Tip show={collapsed} label={locked ? `${label} · plano ${minPlanFor(item.module).name}` : label} />
               </li>
             );
           })}

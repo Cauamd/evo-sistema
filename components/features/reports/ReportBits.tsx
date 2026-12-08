@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { FeatureGate } from "@/components/layout/LockedModuleModal";
 import { Field, Input } from "@/components/ui/Field";
 import { Card, CountUp } from "@/components/ui/primitives";
 import { FilterChips } from "@/components/ui/Table";
@@ -58,12 +59,16 @@ export function RangePicker({ range, onChange, preset, onPreset }: { range: Rang
 export function ReportActions({ onCsv, disabled }: { onCsv: () => void; disabled?: boolean }) {
   return (
     <>
-      <Button variant="secondary" icon={<Printer className="h-4 w-4" strokeWidth={1.75} />} onClick={() => window.print()} disabled={disabled}>
-        Imprimir
-      </Button>
-      <Button variant="primary" icon={<Download className="h-4 w-4" strokeWidth={1.75} />} onClick={onCsv} disabled={disabled}>
-        Exportar CSV
-      </Button>
+      <FeatureGate feature="exportar-pdf" compact title="Imprimir / PDF">
+        <Button variant="secondary" icon={<Printer className="h-4 w-4" strokeWidth={1.75} />} onClick={() => window.print()} disabled={disabled}>
+          Imprimir / PDF
+        </Button>
+      </FeatureGate>
+      <FeatureGate feature="exportar-excel" compact title="Exportar para Excel">
+        <Button variant="primary" icon={<Download className="h-4 w-4" strokeWidth={1.75} />} onClick={onCsv} disabled={disabled}>
+          Exportar para Excel
+        </Button>
+      </FeatureGate>
     </>
   );
 }

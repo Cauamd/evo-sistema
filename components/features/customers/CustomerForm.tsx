@@ -1,5 +1,6 @@
 "use client";
 
+import { guardLimit } from "@/lib/store/limits";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -61,6 +62,7 @@ export function CustomerForm({ open, onClose, customer, onSaved }: { open: boole
       toast.success("Cliente salvo");
       onSaved?.({ ...customer, ...v });
     } else {
+      if (!guardLimit("clientes")) return;
       const c = customersApi.create(v);
       toast.success("Cliente cadastrado", { description: c.name });
       onSaved?.(c);

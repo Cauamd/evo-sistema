@@ -7,12 +7,14 @@ import { Topbar } from "@/components/layout/Topbar";
 import { CommandMenu } from "@/components/layout/CommandMenu";
 import { RouteProgress } from "@/components/layout/RouteProgress";
 import { LockedModuleModal, LockedScreen } from "@/components/layout/LockedModuleModal";
+import { LimitModal } from "@/components/layout/LimitModal";
 import { Tour } from "@/components/features/onboarding/Tour";
 import { Drawer } from "@/components/ui/Modal";
 import { ToneProvider } from "@/components/ui/tone";
 import { Cube } from "@/components/brand/Logo";
 import { sessionIsValid, useAuth } from "@/lib/store/auth";
 import { useUI } from "@/lib/store/ui";
+import { useProfile } from "@/lib/store/profile";
 import { moduleForPath, PAGE_TITLES } from "@/lib/nav";
 import { modulesForPlan } from "@/lib/plans";
 
@@ -23,6 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const logout = useAuth((s) => s.logout);
   const plan = useUI((s) => s.plan);
   const toggleSidebar = useUI((s) => s.toggleSidebar);
+  const onboardingPending = useProfile((s) => s.status === "pendente");
   const [mounted, setMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -36,6 +39,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       router.replace(`/login?voltar=${encodeURIComponent(pathname)}`);
     }
   }, [mounted, session, logout, router, pathname]);
+
+  // Conta nova: primeiro o onboarding (/bem-vindo), depois o painel
+  useEffect(() => {
+    if (mounted && onboardingPending && sessionIsValid(session)) router.replace("/bem-vindo");
+  }, [mounted, onboardingPending, session, router]);
 
   // Atalho [ para recolher/expandir a sidebar
   useEffect(() => {
@@ -55,7 +63,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (t) document.title = `${t} · Evo`;
   }, [pathname]);
 
-  if (!mounted || !sessionIsValid(session)) {
+  if (!mounted || !sessionIsValid(session) || onboardingPending) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-base" role="status" aria-label="Carregando">
         <Cube size={44} className="animate-pulse" />
@@ -91,6 +99,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       <CommandMenu />
       <LockedModuleModal />
+      <LimitModal />
       <Tour />
     </div>
   );

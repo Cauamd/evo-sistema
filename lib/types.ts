@@ -34,6 +34,10 @@ export interface Product {
   /** Preço de venda (valor unitário) */
   price: number;
   stock: number;
+  /** Serviço não tem estoque: não baixa, não bloqueia venda, não entra no Estoque */
+  service?: boolean;
+  /** Estoque mínimo: abaixo disso entra no alerta. Sem valor, usa LOW_STOCK. */
+  minStock?: number;
   priceHistory: PricePoint[];
   createdAt: string;
 }
@@ -58,6 +62,12 @@ export interface Sale {
   items: SaleItem[];
   total: number;
   status: SaleStatus;
+  /** Forma de recebimento (Pix, Dinheiro…). Vai para o caixa aberto. */
+  payment?: string;
+  /** Funcionário que vendeu (comissão no módulo Equipe) */
+  sellerId?: ID;
+  /** Venda cancelada: sai dos totais e devolve o estoque */
+  canceledAt?: string;
 }
 
 export type SupplierChannel = "mercado-livre" | "shopee" | "amazon" | "site" | "whatsapp" | "outro";
@@ -104,7 +114,49 @@ export interface Purchase {
   installments?: number;
 }
 
-export type PlanId = "teste" | "essencial" | "pro" | "completo";
+export type PlanId = "teste" | "essencial" | "pro" | "completo" | "deluxe";
+
+/** Nível de cada módulo dentro de um plano */
+export type ModuleLevel = "basico" | "intermediario" | "avancado";
+
+export type StockMovementType = "entrada" | "saida" | "ajuste" | "perda" | "venda" | "cancelamento" | "compra" | "inventario";
+
+export interface StockMovement {
+  id: ID;
+  productId: ID;
+  type: StockMovementType;
+  /** Variação no saldo (+ entra, - sai) */
+  delta: number;
+  /** Saldo depois do movimento */
+  balance: number;
+  reason: string;
+  date: string;
+  /** Venda ou compra que gerou o movimento */
+  refId?: ID;
+}
+
+export type CashEntryType = "venda" | "sangria" | "suprimento" | "estorno";
+
+export interface CashEntry {
+  id: ID;
+  type: CashEntryType;
+  /** Valor sempre positivo; o tipo diz se entra ou sai */
+  amount: number;
+  payment: string;
+  note: string;
+  date: string;
+  saleId?: ID;
+}
+
+export interface CashSession {
+  id: ID;
+  openedAt: string;
+  openingAmount: number;
+  entries: CashEntry[];
+  closedAt?: string;
+  /** Dinheiro contado na gaveta ao fechar (só no nível Avançado) */
+  countedAmount?: number;
+}
 
 export type ModuleId =
   | "dashboard"
@@ -115,4 +167,7 @@ export type ModuleId =
   | "produtos"
   | "fornecedores"
   | "compras"
-  | "relatorio-compras";
+  | "relatorio-compras"
+  | "estoque"
+  | "caixa"
+  | "equipe";
