@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/Field";
 import { Badge, Callout, Card, CountUp, EmptyState, PageHeader, PageSkeleton, SectionTag, useSimulatedLoading } from "@/components/ui/primitives";
 import { FilterChips, SearchInput, TableShell, Th, matches, tdClass, trClass } from "@/components/ui/Table";
 import { ProfitCell } from "@/components/ui/Profit";
+import { useCanSeeCost } from "@/lib/access";
 import { LevelGate } from "@/components/layout/LockedModuleModal";
 import { MoveForm } from "@/components/features/stock/MoveForm";
 
@@ -115,6 +116,7 @@ function Inventory({ open, onClose, products }: { open: boolean; onClose: () => 
 type Filter = "todos" | "baixo" | "sem";
 
 function StockInner() {
+  const seeCost = useCanSeeCost();
   const loading = useSimulatedLoading();
   const reduce = useReducedMotion();
   const vocab = useVocab();
@@ -194,7 +196,9 @@ function StockInner() {
               { label: "Unidades em estoque", value: totals.units, fmt: (v: number) => `${int(Math.round(v))} un.` },
               { label: "Valor parado (pelo custo)", value: totals.value, fmt: money },
               { label: "Lucro se vender tudo", value: totals.potential, fmt: money },
-            ].map((k) => (
+            ]
+              .filter((k) => seeCost || k.label === "Unidades em estoque")
+              .map((k) => (
               <Card key={k.label} className="p-5">
                 <p className="text-[14px] text-ink-soft">{k.label}</p>
                 <p className="t-kpi mt-1">
@@ -255,7 +259,7 @@ function StockInner() {
                     <Th align="right">Saldo</Th>
                     <Th align="right">Mínimo</Th>
                     <Th>Situação</Th>
-                    <Th align="right">Lucro por un.</Th>
+                    {seeCost && <Th align="right">Lucro por un.</Th>}
                     <Th align="right">
                       <span className="sr-only">Ações</span>
                     </Th>
@@ -275,9 +279,11 @@ function StockInner() {
                         <td className={tdClass}>
                           {level === "ok" ? <Badge tone="sucesso">Ok</Badge> : level === "baixo" ? <Badge tone="aviso">Baixo</Badge> : <Badge tone="erro">Sem estoque</Badge>}
                         </td>
-                        <td className={cn(tdClass, "text-right")}>
-                          <ProfitCell profit={unitProfit(p.price, p.cost)} percent={productProfitPercent(p.price, p.cost)} />
-                        </td>
+                        {seeCost && (
+                          <td className={cn(tdClass, "text-right")}>
+                            <ProfitCell profit={unitProfit(p.price, p.cost)} percent={productProfitPercent(p.price, p.cost)} />
+                          </td>
+                        )}
                         <td className={tdClass}>
                           <div className="flex justify-end gap-1">
                             <Button size="icon-sm" variant="ghost" aria-label={`Dar entrada em ${p.name}`} title="Entrada" onClick={() => openMove({ productId: p.id, type: "entrada" })}>

@@ -13,6 +13,7 @@ import { customersApi, STAGES, stageLabel, stageTone, useCustomers } from "@/lib
 import { useSales } from "@/lib/store/sales";
 import { useQueryParam } from "@/lib/useQuery";
 import { money, cn } from "@/lib/format";
+import { maskCPFView } from "@/lib/domain/payroll";
 import type { Customer, FunnelStage } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Avatar, Badge, Card, ConfirmDialog, EmptyState, PageHeader, PageSkeleton, SectionTag, useSimulatedLoading } from "@/components/ui/primitives";
@@ -143,7 +144,7 @@ function ClientsInner() {
                         </td>
                         <td className={cn(tdClass, "t-data whitespace-nowrap text-[13px] text-ink")}>{c.phone || "—"}</td>
                         <td className={cn(tdClass, "whitespace-nowrap text-ink")}>{c.city || "—"}</td>
-                        <td className={cn(tdClass, "t-data whitespace-nowrap text-[13px] text-ink-soft")}>{c.cnpj || c.cpf || "—"}</td>
+                        <td className={cn(tdClass, "t-data whitespace-nowrap text-[13px] text-ink-soft")}>{c.cnpj || (c.cpf ? maskCPFView(c.cpf) : "—")}</td>
                         <td className={tdClass}>
                           <Badge tone={stageTone(c.stage)} dot>
                             {stageLabel(c.stage)}

@@ -8,7 +8,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { createPortal } from "react-dom";
 import { useMounted } from "@/lib/useMounted";
 import { Package, Plus, Search, Settings, Crown, Truck, User, CornerDownLeft } from "lucide-react";
-import { NAV } from "@/lib/nav";
+import { useNavEntries } from "@/components/layout/useNav";
+import { useIsEmployee } from "@/lib/access";
 import { useDB } from "@/lib/store/db";
 import { money, int } from "@/lib/format";
 
@@ -26,6 +27,8 @@ export function CommandMenu() {
   const { open, setOpen } = useCommand();
   const router = useRouter();
   const customers = useDB((s) => s.customers);
+  const navItems = useNavEntries().flatMap((s) => s.items).filter((n) => !n.locked);
+  const employee = useIsEmployee();
   const products = useDB((s) => s.products);
   const suppliers = useDB((s) => s.suppliers);
 
@@ -93,17 +96,21 @@ export function CommandMenu() {
                 </Command.Group>
 
                 <Command.Group heading="Ir para" className="cmdk-group">
-                  {NAV.map((n) => (
+                  {navItems.map((n) => (
                     <Command.Item key={n.href} className={itemCls} onSelect={() => go(n.href)} value={`ir ${n.label}`}>
                       <n.icon className="h-4 w-4" strokeWidth={1.75} /> {n.label}
                     </Command.Item>
                   ))}
-                  <Command.Item className={itemCls} onSelect={() => go("/planos")} value="ir planos virar pro">
-                    <Crown className="h-4 w-4" strokeWidth={1.75} /> Planos
-                  </Command.Item>
-                  <Command.Item className={itemCls} onSelect={() => go("/configuracoes")} value="ir configurações perfil">
-                    <Settings className="h-4 w-4" strokeWidth={1.75} /> Configurações
-                  </Command.Item>
+                  {!employee && (
+                    <>
+                      <Command.Item className={itemCls} onSelect={() => go("/planos")} value="ir planos virar pro">
+                        <Crown className="h-4 w-4" strokeWidth={1.75} /> Planos
+                      </Command.Item>
+                      <Command.Item className={itemCls} onSelect={() => go("/configuracoes")} value="ir configurações perfil">
+                        <Settings className="h-4 w-4" strokeWidth={1.75} /> Configurações
+                      </Command.Item>
+                    </>
+                  )}
                 </Command.Group>
 
                 <Command.Group heading="Clientes" className="cmdk-group">

@@ -16,6 +16,12 @@ import { Avatar, Badge, Card, ConfirmDialog, CountUp, EmptyState, PageHeader, Pa
 import { FilterChips, SearchInput, SortHeader, TableShell, Th, matches, tdClass, trClass, useSort } from "@/components/ui/Table";
 import { SaleForm } from "@/components/features/sales/SaleForm";
 import { ProfitCell, ProfitLine } from "@/components/ui/Profit";
+import { useCanSeeCost } from "@/lib/access";
+import { useHasFeature } from "@/lib/store/ui";
+import { useLockModal } from "@/components/layout/LockedModuleModal";
+import { ChargeModal } from "@/components/features/charges/ChargeParts";
+import { useCharges } from "@/lib/store/charges";
+import { Lock, QrCode } from "lucide-react";
 import { sumProfit, sumSalesProfit } from "@/lib/profit";
 
 type Period = "7" | "30" | "mes" | "tudo";
@@ -36,6 +42,10 @@ function StatusBadge({ sale, className }: { sale: Sale; className?: string }) {
 
 function SaleDetail({ sale, onClose, customerName }: { sale: Sale | null; onClose: () => void; customerName: (id: string) => string }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [charging, setCharging] = useState(false);
+  const canCharge = useHasFeature("cobranca");
+  const openFeature = useLockModal((s) => s.openFeature);
+  const hasCharge = useCharges((s) => !!sale && s.charges.some((c) => c.saleId === sale.id && c.status === "pendente"));
   return (
     <>
     <Modal
@@ -55,6 +65,15 @@ function SaleDetail({ sale, onClose, customerName }: { sale: Sale | null; onClos
             <Button variant="secondary" href={`/clientes/${sale.customerId}`} onClick={onClose}>
               Ver cliente
             </Button>
+            {sale.status === "a-receber" && !sale.canceledAt && !hasCharge && (
+              <Button
+                variant="secondary"
+                icon={canCharge ? <QrCode className="h-4 w-4" strokeWidth={1.75} /> : <Lock className="h-4 w-4" strokeWidth={1.75} />}
+                onClick={() => (canCharge ? setCharging(true) : openFeature("cobranca"))}
+              >
+                Cobrar
+              </Button>
+            )}
             {sale.status === "a-receber" && !sale.canceledAt && (
               <Button
                 variant="dark"
@@ -144,6 +163,13 @@ function SaleDetail({ sale, onClose, customerName }: { sale: Sale | null; onClos
       impact={sale?.status === "recebida" ? "Se ela entrou no caixa aberto, o valor sai como estorno. Devolva o dinheiro ao cliente por fora." : undefined}
       confirmLabel="Cancelar venda"
     />
+    {sale && charging && (
+      <ChargeModal
+        open
+        onClose={() => setCharging(false)}
+        preset={{ customerId: sale.customerId, amount: sale.total, description: `Venda #${sale.code}`, saleId: sale.id }}
+      />
+    )}
     </>
   );
 }
@@ -157,6 +183,7 @@ function SalesInner() {
   const [formOpen, setFormOpen] = useState(false);
   const [initialCustomer, setInitialCustomer] = useState<string | null>(null);
   const [detail, setDetail] = useState<Sale | null>(null);
+  const seeCost = useCanSeeCost();
   const [q, setQ] = useState("");
   const [period, setPeriod] = useState<Period>("30");
 
@@ -250,7 +277,7 @@ function SalesInner() {
                     <Th>Itens</Th>
                     <Th>Status</Th>
                     <SortHeader label="Total" active={key === "total"} dir={dir} onClick={() => toggle("total")} align="right" />
-                    <SortHeader label="Lucro" active={key === "profit"} dir={dir} onClick={() => toggle("profit")} align="right" />
+                    {seeCost && <SortHeader label="Lucro" active={key === "profit"} dir={dir} onClick={() => toggle("profit")} align="right" />}
                     <Th className="pr-5">
                       <span className="sr-only">Abrir</span>
                     </Th>
@@ -277,12 +304,14 @@ function SalesInner() {
                           <StatusBadge sale={s} />
                         </td>
                         <td className={cn(tdClass, "t-data text-right text-[13px] font-medium text-ink")}>{money(s.total)}</td>
-                        <td className={cn(tdClass, "text-right text-[13px]")}>
-                          {(() => {
-                            const p = sumProfit(s.items);
-                            return <ProfitCell profit={p.profit} percent={p.percent} />;
-                          })()}
-                        </td>
+                        {seeCost && (
+                          <td className={cn(tdClass, "text-right text-[13px]")}>
+                            {(() => {
+                              const p = sumProfit(s.items);
+                              return <ProfitCell profit={p.profit} percent={p.percent} />;
+                            })()}
+                          </td>
+                        )}
                         <td className={cn(tdClass, "pr-5 text-right")}>
                           <button onClick={(e) => (e.stopPropagation(), setDetail(s))} aria-label={`Abrir venda ${s.code}`} className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-ink-soft hover:bg-indigo/[0.07] hover:text-ink">
                             <ChevronRight className="h-4 w-4" strokeWidth={1.75} />

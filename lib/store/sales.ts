@@ -7,6 +7,8 @@ import { applyStockChanges, checkStock, saleStockChanges } from "../domain/stock
 import { db, useDB } from "./db";
 import { useUI } from "./ui";
 import { cashApi } from "./cash";
+import { activeUnitId, unitOfSale, useUnitScope, useUnits } from "./units";
+import { auditAction } from "../access";
 
 export interface SaleInput {
   customerId: ID;
@@ -64,6 +66,7 @@ export const salesApi = {
       status: input.status,
       payment: input.payment || DEFAULT_SALE_PAYMENT,
       ...(input.sellerId ? { sellerId: input.sellerId } : {}),
+      ...(activeUnitId() ? { unitId: activeUnitId() } : {}),
     };
     const stock = applyStockChanges(state.products, saleStockChanges(items, code, sale.id, "venda"), date, () => uid("mv"));
     const sold = new Set(items.map((i) => i.productId));
@@ -79,6 +82,7 @@ export const salesApi = {
     }));
     if (sale.status === "recebida") cashApi.recordSale(sale);
     useUI.getState().markStep("venda");
+    auditAction("Registrou uma venda", `#${sale.code}`);
     return sale;
   },
   /** Marcar como recebida lança no caixa; voltar para "a receber" estorna */
@@ -101,14 +105,23 @@ export const salesApi = {
       stockMovements: [...s.stockMovements, ...stock.movements],
     }));
     if (sale.status === "recebida") cashApi.refundSale(sale, `Venda #${sale.code} cancelada`);
+    auditAction("Cancelou uma venda", `#${sale.code}`);
   },
 };
 
 /** Vendas válidas (sem as canceladas): use nos totais, relatórios e gráficos */
 export const useSales = () => {
   const all = useDB((s) => s.sales);
-  return useMemo(() => all.filter((s) => !s.canceledAt), [all]);
+  const scope = useUnitScope();
+  const units = useUnits((s) => s.units);
+  // com 2 unidades (Deluxe), o seletor do topo filtra as vendas da unidade escolhida
+  return useMemo(() => all.filter((s) => !s.canceledAt && (scope === "all" || unitOfSale(s, units) === scope)), [all, scope, units]);
 };
 
 /** Todas, inclusive canceladas (lista de vendas) */
-export const useAllSales = () => useDB((s) => s.sales);
+export const useAllSales = () => {
+  const all = useDB((s) => s.sales);
+  const scope = useUnitScope();
+  const units = useUnits((s) => s.units);
+  return useMemo(() => (scope === "all" ? all : all.filter((s) => unitOfSale(s, units) === scope)), [all, scope, units]);
+};

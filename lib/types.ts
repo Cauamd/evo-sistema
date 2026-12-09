@@ -68,6 +68,8 @@ export interface Sale {
   sellerId?: ID;
   /** Venda cancelada: sai dos totais e devolve o estoque */
   canceledAt?: string;
+  /** Unidade onde a venda foi feita (Deluxe) */
+  unitId?: ID;
 }
 
 export type SupplierChannel = "mercado-livre" | "shopee" | "amazon" | "site" | "whatsapp" | "outro";

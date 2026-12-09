@@ -20,7 +20,12 @@ import { NAV } from "@/lib/nav";
 import { ListsManager } from "@/components/features/settings/ListsManager";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
-import { Card, CardHeader, ConfirmDialog, PageHeader, SectionTag, Stagger, StaggerItem } from "@/components/ui/primitives";
+import { Card, CardHeader, ConfirmDialog, PageHeader, SectionTag, Stagger, StaggerItem, Tabs } from "@/components/ui/primitives";
+import { GatewayCard } from "@/components/features/settings/GatewayCard";
+import { SecurityTab } from "@/components/features/settings/SecurityTab";
+import { seedDeluxeDemo, clearDeluxeDemo } from "@/lib/demoSeed";
+import { useQueryParam } from "@/lib/useQuery";
+import { Suspense } from "react";
 
 const PLAN_IDS: PlanId[] = ["teste", "essencial", "pro", "completo", "deluxe"];
 
@@ -99,13 +104,25 @@ function PlanSwitcher() {
         ))}
       </div>
       <p className="t-caption mt-4 text-ink-soft">
-        Liberados agora: <span className="text-ink">{NAV.filter((n) => allowed.includes(n.module)).map((n) => n.label).join(", ")}</span>.
+        Liberados agora: <span className="text-ink">{NAV.filter((n) => n.module && allowed.includes(n.module)).map((n) => n.label).join(", ")}</span>.
       </p>
     </Card>
   );
 }
 
 export default function SettingsPage() {
+  return (
+    <Suspense>
+      <SettingsInner />
+    </Suspense>
+  );
+}
+
+type SettingsTab = "geral" | "cobranca" | "seguranca";
+
+function SettingsInner() {
+  const [aba] = useQueryParam("aba");
+  const [tab, setTab] = useState<SettingsTab>(aba === "cobranca" || aba === "seguranca" ? aba : "geral");
   const router = useRouter();
   const set = useUI((s) => s.set);
   const logout = useAuth((s) => s.logout);
@@ -116,6 +133,21 @@ export default function SettingsPage() {
       <StaggerItem>
         <PageHeader tag={<SectionTag>Configurações</SectionTag>} first="Configurações." second="Sua conta, seu plano e seus dados." />
       </StaggerItem>
+      <StaggerItem>
+        <Tabs
+          id="cfg"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: "geral", label: "Geral" },
+            { value: "cobranca", label: "Cobrança" },
+            { value: "seguranca", label: "Segurança" },
+          ]}
+        />
+      </StaggerItem>
+      {tab === "cobranca" && <GatewayCard />}
+      {tab === "seguranca" && <SecurityTab />}
+      {tab === "geral" && (
       <div className="grid gap-5 xl:grid-cols-2">
         <StaggerItem>
           <Profile />
@@ -199,6 +231,7 @@ export default function SettingsPage() {
           </Card>
         </StaggerItem>
       </div>
+      )}
 
       <ConfirmDialog
         open={confirm === "sample"}
@@ -206,6 +239,7 @@ export default function SettingsPage() {
         onConfirm={() => {
           db.resetToSample(useProfile.getState().businessType);
           teamApi.resetToSample(useProfile.getState().teamSize);
+          seedDeluxeDemo();
           toast.success("Dados de exemplo restaurados");
         }}
         title="Restaurar dados de exemplo?"
@@ -219,6 +253,7 @@ export default function SettingsPage() {
         onConfirm={() => {
           db.resetToEmpty();
           teamApi.resetToEmpty();
+          clearDeluxeDemo();
           set({ onboarding: { ...EMPTY_ONBOARDING }, checklistHidden: false, checklistCollapsed: false });
           toast.success("Tudo limpo. Comece pelo primeiro produto.");
         }}

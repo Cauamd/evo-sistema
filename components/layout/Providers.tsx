@@ -3,10 +3,12 @@
 import { MotionConfig } from "framer-motion";
 import { Toaster } from "sonner";
 import { ConfettiLayer } from "@/components/ui/Confetti";
+import { BrandProvider } from "./BrandProvider";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
+      <BrandProvider />
       {children}
       <ConfettiLayer />
       <Toaster

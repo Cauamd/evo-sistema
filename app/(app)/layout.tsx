@@ -6,8 +6,10 @@ import { Sidebar, SidebarContent } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
 import { CommandMenu } from "@/components/layout/CommandMenu";
 import { RouteProgress } from "@/components/layout/RouteProgress";
-import { LockedModuleModal, LockedScreen } from "@/components/layout/LockedModuleModal";
+import { LockedModuleModal, LockedScreen, NoAccessScreen } from "@/components/layout/LockedModuleModal";
 import { LimitModal } from "@/components/layout/LimitModal";
+import { AppServices, StaffGuard } from "@/components/layout/AppServices";
+import { ChangePasswordGate } from "@/components/features/team/ChangePasswordGate";
 import { Tour } from "@/components/features/onboarding/Tour";
 import { Drawer } from "@/components/ui/Modal";
 import { ToneProvider } from "@/components/ui/tone";
@@ -15,8 +17,10 @@ import { Cube } from "@/components/brand/Logo";
 import { sessionIsValid, useAuth } from "@/lib/store/auth";
 import { useUI } from "@/lib/store/ui";
 import { useProfile } from "@/lib/store/profile";
-import { moduleForPath, PAGE_TITLES } from "@/lib/nav";
+import { navForPath, PAGE_TITLES } from "@/lib/nav";
 import { modulesForPlan } from "@/lib/plans";
+import { OWNER_ONLY_ROUTES, useActor } from "@/lib/access";
+import { can } from "@/lib/permissions";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -26,6 +30,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const plan = useUI((s) => s.plan);
   const toggleSidebar = useUI((s) => s.toggleSidebar);
   const onboardingPending = useProfile((s) => s.status === "pendente");
+  const actor = useActor();
+  const employee = session?.kind === "employee";
   const [mounted, setMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -40,10 +46,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
   }, [mounted, session, logout, router, pathname]);
 
-  // Conta nova: primeiro o onboarding (/bem-vindo), depois o painel
+  // Conta nova: primeiro o onboarding (/bem-vindo), depois o painel. Funcionário não passa por isso.
   useEffect(() => {
-    if (mounted && onboardingPending && sessionIsValid(session)) router.replace("/bem-vindo");
-  }, [mounted, onboardingPending, session, router]);
+    if (mounted && onboardingPending && !employee && sessionIsValid(session)) router.replace("/bem-vindo");
+  }, [mounted, onboardingPending, employee, session, router]);
 
   // Atalho [ para recolher/expandir a sidebar
   useEffect(() => {
@@ -63,7 +69,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (t) document.title = `${t} · Evo`;
   }, [pathname]);
 
-  if (!mounted || !sessionIsValid(session) || onboardingPending) {
+  if (!mounted || !sessionIsValid(session) || (onboardingPending && !employee)) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-base" role="status" aria-label="Carregando">
         <Cube size={44} className="animate-pulse" />
@@ -71,14 +77,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const mod = moduleForPath(pathname);
+  const nav = navForPath(pathname);
+  const mod = nav?.module;
   const locked = mod && !modulesForPlan(plan).includes(mod);
+  // funcionário: só as áreas liberadas no acesso dele, nunca perfil do dono, planos ou personalização
+  const forbidden =
+    employee && (OWNER_ONLY_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/")) || (nav?.ownerOnly ?? false) || (!!nav?.perm && !can(actor, nav.perm, "ver")));
 
   return (
     <div className="flex min-h-dvh bg-base">
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-ctl focus:bg-lav-clara focus:px-4 focus:py-2 focus:text-ink">
         Pular para o conteúdo
       </a>
+      <AppServices />
+      {employee && <StaffGuard />}
       <RouteProgress />
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col lg:pb-3 lg:pr-3">
@@ -88,7 +100,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             id="conteudo"
             className="print-area relative min-w-0 flex-1 rounded-t-panel bg-lav-clara px-4 pb-24 pt-6 text-ink shadow-[var(--shadow-lg)] sm:px-6 sm:pt-8 lg:rounded-panel lg:px-8 lg:pb-10 xl:px-10"
           >
-            {locked ? <LockedScreen module={mod} /> : children}
+            {forbidden ? <NoAccessScreen /> : locked ? <LockedScreen module={mod} /> : children}
           </main>
         </ToneProvider>
       </div>
@@ -100,7 +112,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <CommandMenu />
       <LockedModuleModal />
       <LimitModal />
-      <Tour />
+      {employee ? <ChangePasswordGate /> : <Tour />}
     </div>
   );
 }

@@ -4,13 +4,15 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { BellRing, CalendarDays, Eye, EyeOff, FileText, HandCoins, List, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { PROFILE_LABEL } from "@/lib/permissions";
+import { isLocked } from "@/lib/auth/password";
 import { PaymentError, teamApi, useAdjustments, useEmployees, useTeam, useTeamPayments, type PaymentStatus, type TeamPayment } from "@/lib/store/team";
 import { useSales } from "@/lib/store/sales";
 import { useHasModule } from "@/lib/store/ui";
 import { commissionFor, maskCPFView, maskPixView, paymentReminders, periodLabel, periodOf, sellerSales, type Employee } from "@/lib/domain/payroll";
 import { getPaymentProvider } from "@/lib/payments/provider";
 import { useQueryParam } from "@/lib/useQuery";
-import { dateBR, firstName, money, cn } from "@/lib/format";
+import { dateBR, firstName, money, cn, relativeDays } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Field, Input, Select } from "@/components/ui/Field";
@@ -20,6 +22,7 @@ import { FilterChips } from "@/components/ui/Table";
 import { LevelGate } from "@/components/layout/LockedModuleModal";
 import { EmployeeForm } from "@/components/features/team/EmployeeForm";
 import { ApprovalModal } from "@/components/features/team/ApprovalModal";
+import { AccessTab, AuditTab } from "@/components/features/team/AccessTab";
 
 const STATUS_LABEL: Record<PaymentStatus, string> = {
   agendado: "Agendado",
@@ -354,6 +357,7 @@ function People({ onEdit, onNew }: { onEdit: (e: Employee) => void; onNew: () =>
   const sales = useSales();
   const period = periodOf(new Date());
   const [toDelete, setToDelete] = useState<Employee | null>(null);
+  const credentials = useTeam((s) => s.credentials);
   if (!employees.length) {
     return (
       <EmptyState
@@ -383,6 +387,15 @@ function People({ onEdit, onNew }: { onEdit: (e: Employee) => void; onNew: () =>
                     {e.role} · {PAY_TYPE[e.payType]}
                     {e.payType !== "comissao" && ` ${money(e.amount)}${e.payType === "diaria" ? "/dia" : ""}`} · dia {e.payDay}
                   </p>
+                  {credentials[e.id] ? (
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-soft">
+                      <span className="t-data text-ink">@{credentials[e.id].username}</span> · {PROFILE_LABEL[credentials[e.id].profile]} · último acesso{" "}
+                      {credentials[e.id].lastLoginAt ? relativeDays(credentials[e.id].lastLoginAt!) : "nunca"}
+                      {credentials[e.id].blocked || isLocked(credentials[e.id]) ? <Badge tone="erro">Acesso bloqueado</Badge> : <Badge tone="sucesso">Acesso ativo</Badge>}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-[13px] text-ink-soft">Sem acesso ao sistema</p>
+                  )}
                 </div>
                 {!e.active && <Badge tone="neutral">Inativo</Badge>}
                 <Button size="icon-sm" variant="ghost" aria-label={`Editar ${e.name}`} onClick={() => onEdit(e)}>
@@ -563,7 +576,8 @@ function TeamInner() {
   const employees = useEmployees();
   const payments = useTeamPayments();
   const [novo, clearNovo] = useQueryParam("novo");
-  const [tab, setTab] = useState<"agenda" | "pessoas" | "vales" | "config">(novo ? "pessoas" : "agenda");
+  const [aba] = useQueryParam("aba");
+  const [tab, setTab] = useState<"agenda" | "pessoas" | "vales" | "config" | "acessos" | "auditoria">(novo ? "pessoas" : aba === "acessos" ? "acessos" : "agenda");
   const [form, setForm] = useState<{ employee: Employee | null; key: number } | null>(novo ? { employee: null, key: 0 } : null);
   const [prepare, setPrepare] = useState<{ employeeId?: string; period?: string; key: number } | null>(null);
   const [approve, setApprove] = useState<TeamPayment | null>(null);
@@ -624,6 +638,8 @@ function TeamInner() {
             { value: "agenda", label: <span className="whitespace-nowrap">Agenda</span> },
             { value: "pessoas", label: <span className="whitespace-nowrap">Funcionários ({employees.length})</span> },
             { value: "vales", label: <span className="whitespace-nowrap">Vales e descontos</span> },
+            { value: "acessos", label: <span className="whitespace-nowrap">Acessos</span> },
+            { value: "auditoria", label: <span className="whitespace-nowrap">Auditoria</span> },
             { value: "config", label: <span className="whitespace-nowrap">Configurar</span> },
           ]}
         />
@@ -633,12 +649,14 @@ function TeamInner() {
             {tab === "pessoas" && <People onEdit={openForm} onNew={() => openForm(null)} />}
             {tab === "vales" && <Adjustments />}
             {tab === "config" && <Settings />}
+            {tab === "acessos" && <AccessTab />}
+            {tab === "auditoria" && <AuditTab />}
           </motion.div>
         </AnimatePresence>
       </Card>
 
       <EmployeeForm key={form?.key ?? "closed"} open={!!form} onClose={closeForm} employee={form?.employee} />
-      <PrepareModal key={prepare?.key ?? "closed"} open={!!prepare} onClose={() => setPrepare(null)} employeeId={prepare?.employeeId} period={prepare?.period} />
+      <PrepareModal key={prepare?.key ?? "prepare-closed"} open={!!prepare} onClose={() => setPrepare(null)} employeeId={prepare?.employeeId} period={prepare?.period} />
       <ApprovalModal payment={approve} onClose={() => setApprove(null)} />
     </div>
   );

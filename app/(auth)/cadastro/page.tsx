@@ -1,4 +1,5 @@
 "use client";
+import { seedDeluxeDemo } from "@/lib/demoSeed";
 
 import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
@@ -47,6 +48,7 @@ export default function SignupPage() {
       // O onboarding (/bem-vindo) troca o exemplo por um com a cara do negócio.
       db.resetToSample();
       teamApi.resetToSample(null);
+      seedDeluxeDemo();
       useProfile.getState().requireOnboarding();
       setUI({
         // /cadastro?plano=essencial (vindo de "Começar grátis") já entra no Essencial

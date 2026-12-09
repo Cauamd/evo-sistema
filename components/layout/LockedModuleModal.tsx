@@ -166,3 +166,60 @@ export function FeatureGate({ feature, children, compact, title }: { feature: Fe
   }
   return <LockedCard title={title ?? f.name} sub={`A partir do plano ${minPlanForFeature(feature).name}. Toque para ver como liberar.`} onClick={() => open(feature)} />;
 }
+
+/**
+ * Página de recurso com `minPlan`: liberado, mostra a tela; fora do plano, mostra a
+ * PRÉVIA BLOQUEADA (a tela de verdade, com dados de exemplo, desfocada e inerte)
+ * com o cadeado e o botão "Liberar". Nada some sem explicação.
+ */
+export function FeaturePreview({ feature, children }: { feature: FeatureId; children: ReactNode }) {
+  const ok = useHasFeature(feature);
+  const open = useLockModal((s) => s.openFeature);
+  if (ok) return <>{children}</>;
+  const f = featureById(feature);
+  const plan = minPlanForFeature(feature);
+  return (
+    <div className="relative">
+      <div className="sticky top-3 z-20 mb-5 flex flex-col gap-3 rounded-card border border-indigo/15 bg-white/95 p-4 shadow-[var(--shadow-soft-md)] backdrop-blur sm:flex-row sm:items-center sm:p-5" role="region" aria-label="Recurso bloqueado">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl bg-lav-clara text-indigo">
+          <Lock className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="t-h6 text-ink">Prévia: {f.name}</p>
+          <p className="text-[14px] leading-5 text-ink-soft">
+            {f.benefit} Isso vem no plano {plan.name} ({planPriceLabel(plan)}). Dá uma olhada em como fica com dados de exemplo.
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button variant="secondary" href="/planos">
+            Ver planos
+          </Button>
+          <Button variant="primary" onClick={() => open(feature)}>
+            Liberar
+          </Button>
+        </div>
+      </div>
+      <div inert aria-hidden className="pointer-events-none select-none opacity-60 blur-[1.5px] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Funcionário abriu uma área sem permissão */
+export function NoAccessScreen() {
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
+      <span className="flex h-14 w-14 items-center justify-center rounded-card bg-white text-indigo shadow-[var(--shadow-soft-md)]">
+        <Lock className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+      </span>
+      <h1 className="t-h3 mt-5 text-ink">Essa área não está liberada para você</h1>
+      <p className="mt-2 max-w-md text-ink-soft">Se precisar dela, peça para o dono do negócio liberar no seu acesso.</p>
+      <div className="mt-6">
+        <Button variant="primary" href="/meu-painel">
+          Voltar para o meu painel
+        </Button>
+      </div>
+    </div>
+  );
+}

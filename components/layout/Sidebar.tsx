@@ -4,17 +4,16 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Lock, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { NAV, orderNav } from "@/lib/nav";
 import { useUI } from "@/lib/store/ui";
 import { useAuth } from "@/lib/store/auth";
-import { minPlanFor, modulesForPlan } from "@/lib/plans";
-import { modulePriority, useVocab } from "@/lib/profile";
-import { useProfile } from "@/lib/store/profile";
-import { useMemo } from "react";
+import { useVocab } from "@/lib/profile";
 import { cn } from "@/lib/format";
+import { useActiveBrand } from "@/lib/store/brand";
+import { getAuthProvider } from "@/lib/auth/provider";
 import { Cube, LogoHorizontal } from "@/components/brand/Logo";
 import { UpgradeCard } from "./UpgradeCard";
 import { useLockModal } from "./LockedModuleModal";
+import { useNavEntries } from "./useNav";
 
 function Tip({ show, label }: { show: boolean; label: string }) {
   if (!show) return null;
@@ -28,26 +27,35 @@ function Tip({ show, label }: { show: boolean; label: string }) {
   );
 }
 
+/** Logo do negócio (marca própria) ou logo Evo */
+function BrandMark({ collapsed }: { collapsed: boolean }) {
+  const brand = useActiveBrand();
+  if (!brand.logo) return collapsed ? <Cube size={32} priority /> : <LogoHorizontal height={30} />;
+  return (
+    <span className="flex items-center gap-2.5">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={brand.logo} alt="" width={32} height={32} className="h-8 w-8 rounded-[8px] object-cover" />
+      {!collapsed && <span className="max-w-[150px] truncate text-[16px] font-medium text-lav-clara">{brand.businessName || "Meu negócio"}</span>}
+    </span>
+  );
+}
+
 export function SidebarContent({ collapsed, onNavigate, mobile }: { collapsed: boolean; onNavigate?: () => void; mobile?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
-  const plan = useUI((s) => s.plan);
   const toggle = useUI((s) => s.toggleSidebar);
-  const logout = useAuth((s) => s.logout);
+  const employee = useAuth((s) => s.session?.kind === "employee");
   const openLock = useLockModal((s) => s.open);
-  const allowed = modulesForPlan(plan);
   const vocab = useVocab();
-  const pains = useProfile((s) => s.pains);
-  const channels = useProfile((s) => s.salesChannels);
-  const teamSize = useProfile((s) => s.teamSize);
-  const items = useMemo(() => orderNav(NAV, modulePriority({ pains, salesChannels: channels, teamSize })), [pains, channels, teamSize]);
+  const groups = useNavEntries();
   const pillId = mobile ? "nav-pill-mobile" : "nav-pill";
+  const home = employee ? "/meu-painel" : "/dashboard";
 
   return (
     <div className="flex h-full flex-col">
       <div className={cn("flex h-[72px] shrink-0 items-center", collapsed ? "justify-center px-0" : "justify-between pl-6 pr-3")}>
-        <Link href="/dashboard" onClick={onNavigate} aria-label="Evo, ir para o Dashboard" className="rounded-ctl p-1">
-          {collapsed ? <Cube size={32} priority /> : <LogoHorizontal height={30} />}
+        <Link href={home} onClick={onNavigate} aria-label="Ir para o início" className="rounded-ctl p-1">
+          <BrandMark collapsed={collapsed} />
         </Link>
         {!collapsed && !mobile && (
           <button
@@ -75,70 +83,79 @@ export function SidebarContent({ collapsed, onNavigate, mobile }: { collapsed: b
       )}
 
       <nav aria-label="Menu principal" className={cn("scroll-thin-dark flex-1 py-2", collapsed ? "overflow-visible px-3" : "overflow-y-auto px-4")}>
-        <ul className="space-y-1">
-          {items.map((item) => {
-            const label = vocab.navLabel(item.label);
-            const active = pathname === item.href || pathname.startsWith(item.href + "/");
-            const locked = !allowed.includes(item.module);
-            const Icon = item.icon;
-            return (
-              <li key={item.href} className="group relative">
-                <Link
-                  href={item.href}
-                  data-tour={item.tour}
-                  aria-current={active ? "page" : undefined}
-                  onClick={(e) => {
-                    if (locked) {
-                      e.preventDefault();
-                      openLock(item.module);
-                      return;
-                    }
-                    onNavigate?.();
-                    if (active) e.preventDefault();
-                    else router.prefetch(item.href);
-                  }}
-                  className={cn(
-                    "group relative flex h-11 items-center rounded-ctl text-[15px] transition-colors duration-150 focus-ring-inset",
-                    collapsed ? "justify-center" : "gap-3 px-3",
-                    active ? "text-lav-clara" : "text-lav-suave hover:bg-surface-1 hover:text-lav-clara",
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId={pillId}
-                      className="absolute inset-0 rounded-ctl border border-[var(--line)] bg-surface-2"
-                      transition={{ type: "spring", stiffness: 520, damping: 40 }}
-                    />
-                  )}
-                  <motion.span
-                    className="relative flex"
-                    animate={{ scale: active ? 1.08 : 1 }}
-                    transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                  >
-                    <Icon className={cn("h-5 w-5", active && "text-lav-clara")} strokeWidth={1.75} aria-hidden />
-                  </motion.span>
-                  {!collapsed && <span className="relative flex-1 truncate">{label}</span>}
-                  {locked && (
-                    <Lock
-                      className={cn("relative h-3.5 w-3.5 text-lav-suave/70", collapsed && "absolute right-1.5 top-1.5 h-3 w-3")}
-                      strokeWidth={1.75}
-                      aria-label="Fora do seu plano: toque para ver como liberar"
-                    />
-                  )}
-                </Link>
-                <Tip show={collapsed} label={locked ? `${label} · plano ${minPlanFor(item.module).name}` : label} />
-              </li>
-            );
-          })}
-        </ul>
+        {groups.map((g, gi) => (
+          <div key={g.section} className={cn(gi > 0 && "mt-4")}>
+            {collapsed ? (
+              gi > 0 && <div className="mx-auto mb-3 h-px w-8 bg-[var(--line)]" aria-hidden />
+            ) : (
+              <p id={`nav-sec-${g.section}`} className="t-tag mb-1.5 px-3 uppercase tracking-[0.08em] text-lav-suave/60">
+                {g.label}
+              </p>
+            )}
+            <ul className="space-y-1" aria-labelledby={collapsed ? undefined : `nav-sec-${g.section}`} aria-label={collapsed ? g.label : undefined}>
+              {g.items.map((item) => {
+                const label = vocab.navLabel(item.label);
+                const active = pathname === item.href || pathname.startsWith(item.href + "/");
+                const Icon = item.icon;
+                const lockedModule = item.locked && item.module && !item.feature;
+                return (
+                  <li key={item.href} className="group relative">
+                    <Link
+                      href={item.href}
+                      data-tour={item.tour}
+                      aria-current={active ? "page" : undefined}
+                      onClick={(e) => {
+                        // módulo travado abre o modal; recurso travado abre a prévia bloqueada
+                        if (lockedModule) {
+                          e.preventDefault();
+                          openLock(item.module!);
+                          return;
+                        }
+                        onNavigate?.();
+                        if (active) e.preventDefault();
+                        else router.prefetch(item.href);
+                      }}
+                      className={cn(
+                        "group relative flex h-11 items-center rounded-ctl text-[15px] transition-colors duration-150 focus-ring-inset",
+                        collapsed ? "justify-center" : "gap-3 px-3",
+                        active ? "text-lav-clara" : "text-lav-suave hover:bg-surface-1 hover:text-lav-clara",
+                      )}
+                    >
+                      {active && (
+                        <motion.span layoutId={pillId} className="absolute inset-0 rounded-ctl border border-[var(--line)] bg-brand-nav" transition={{ type: "spring", stiffness: 520, damping: 40 }} />
+                      )}
+                      <motion.span className="relative flex" animate={{ scale: active ? 1.08 : 1 }} transition={{ type: "spring", stiffness: 500, damping: 30 }}>
+                        <Icon className={cn("h-5 w-5", active && "text-brand-on-dark")} strokeWidth={1.75} aria-hidden />
+                      </motion.span>
+                      {!collapsed && <span className="relative flex-1 truncate">{label}</span>}
+                      {!collapsed && item.deluxe && !item.locked && (
+                        <span className="t-tag relative rounded-[5px] border border-lav-deco/30 px-1 text-[10px] leading-4 text-lav-deco" aria-label="Recurso Deluxe">
+                          DLX
+                        </span>
+                      )}
+                      {item.locked && (
+                        <Lock
+                          className={cn("relative h-3.5 w-3.5 text-lav-suave/70", collapsed && "absolute right-1.5 top-1.5 h-3 w-3")}
+                          strokeWidth={1.75}
+                          aria-label={`Fora do seu plano (vem no ${item.planName}): toque para ver como liberar`}
+                        />
+                      )}
+                    </Link>
+                    <Tip show={collapsed} label={item.locked ? `${label} · plano ${item.planName}` : label} />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </nav>
 
       <div className={cn("shrink-0 space-y-2 pb-5 pt-3", collapsed ? "px-3" : "px-4")}>
-        <UpgradeCard collapsed={collapsed} onNavigate={onNavigate} />
+        {!employee && <UpgradeCard collapsed={collapsed} onNavigate={onNavigate} />}
         <div className="group relative">
           <button
-            onClick={() => {
-              logout();
+            onClick={async () => {
+              await getAuthProvider().logout();
               router.replace("/login");
             }}
             className={cn(

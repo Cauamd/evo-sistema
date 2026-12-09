@@ -15,6 +15,7 @@ import { FilterChips, SearchInput, SortHeader, TableShell, Th, matches, tdClass,
 import { ProductForm } from "@/components/features/products/ProductForm";
 import { Select } from "@/components/ui/Field";
 import { ProfitCell, ProfitLine } from "@/components/ui/Profit";
+import { useCanSeeCost } from "@/lib/access";
 import { useCategories } from "@/lib/store/lists";
 import { productProfitPercent, unitProfit } from "@/lib/profit";
 
@@ -30,7 +31,7 @@ function StockCell({ p }: { p: Product }) {
       <span className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-indigo/[0.08] sm:block" aria-hidden>
         <motion.span
           className="block h-full rounded-full"
-          style={{ background: level === "ok" ? "#5F63F2" : level === "baixo" ? "#F5C451" : "#FF6B7A" }}
+          style={{ background: level === "ok" ? "var(--brand)" : level === "baixo" ? "#F5C451" : "#FF6B7A" }}
           initial={{ width: 0 }}
           animate={{ width: `${Math.max(level === "sem" ? 0 : 6, pctValue)}%` }}
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
@@ -45,6 +46,7 @@ function StockCell({ p }: { p: Product }) {
 function ProductsInner() {
   const loading = useSimulatedLoading();
   const products = useProducts();
+  const seeCost = useCanSeeCost();
   const [novo, clearNovo] = useQueryParam("novo");
   const [qParam] = useQueryParam("q");
   const [filtroParam] = useQueryParam("filtro");
@@ -209,9 +211,9 @@ function ProductsInner() {
                   <tr>
                     <SortHeader label="Produto" active={key === "name"} dir={dir} onClick={() => toggle("name")} className="pl-5" />
                     <SortHeader label="Categoria" active={key === "category"} dir={dir} onClick={() => toggle("category")} className="hidden 2xl:table-cell" />
-                    <SortHeader label="Custo" active={key === "cost"} dir={dir} onClick={() => toggle("cost")} align="right" />
+                    {seeCost && <SortHeader label="Custo" active={key === "cost"} dir={dir} onClick={() => toggle("cost")} align="right" />}
                     <SortHeader label="Valor unitário" active={key === "price"} dir={dir} onClick={() => toggle("price")} align="right" />
-                    <SortHeader label="Lucro" active={key === "profit"} dir={dir} onClick={() => toggle("profit")} align="right" />
+                    {seeCost && <SortHeader label="Lucro" active={key === "profit"} dir={dir} onClick={() => toggle("profit")} align="right" />}
                     <SortHeader label="Estoque" active={key === "stock"} dir={dir} onClick={() => toggle("stock")} />
                     <Th align="right" className="pr-5">
                       <span className="sr-only">Ações</span>
@@ -234,11 +236,13 @@ function ProductsInner() {
                           </div>
                         </td>
                         <td className={cn(tdClass, "hidden whitespace-nowrap text-ink-soft 2xl:table-cell")}>{p.category}</td>
-                        <td className={cn(tdClass, "t-data text-right text-[13px] text-ink-soft")}>{money(p.cost)}</td>
+                        {seeCost && <td className={cn(tdClass, "t-data text-right text-[13px] text-ink-soft")}>{money(p.cost)}</td>}
                         <td className={cn(tdClass, "t-data text-right text-[13px] text-ink")}>{money(p.price)}</td>
-                        <td className={cn(tdClass, "text-right text-[13px]")}>
-                          <ProfitCell profit={unitProfit(p.price, p.cost)} percent={productProfitPercent(p.price, p.cost)} />
-                        </td>
+                        {seeCost && (
+                          <td className={cn(tdClass, "text-right text-[13px]")}>
+                            <ProfitCell profit={unitProfit(p.price, p.cost)} percent={productProfitPercent(p.price, p.cost)} />
+                          </td>
+                        )}
                         <td className={tdClass}>
                           <StockCell p={p} />
                         </td>
@@ -258,7 +262,14 @@ function ProductsInner() {
                       <div className="min-w-0">
                         <p className="truncate text-ink">{p.name}</p>
                         <p className="t-caption text-ink-soft">
-                          {p.category} · custo <span className="t-data">{money(p.cost)}</span> · venda <span className="t-data">{money(p.price)}</span>
+                          {p.category}
+                          {seeCost && (
+                            <>
+                              {" "}
+                              · custo <span className="t-data">{money(p.cost)}</span>
+                            </>
+                          )}{" "}
+                          · venda <span className="t-data">{money(p.price)}</span>
                         </p>
                         <ProfitLine profit={unitProfit(p.price, p.cost)} percent={productProfitPercent(p.price, p.cost)} label="Lucro/un." className="text-[12px]" />
                       </div>

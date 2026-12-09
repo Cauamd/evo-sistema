@@ -14,6 +14,7 @@ import { PrintHeader, RangePicker, ReportActions, SummaryCard, groupSeries, inRa
 import { toast } from "sonner";
 import { Tabs } from "@/components/ui/primitives";
 import { ProfitCell, ProfitLine, profitPct } from "@/components/ui/Profit";
+import { useCanSeeCost } from "@/lib/access";
 import { profitPercent } from "@/lib/profit";
 
 interface Row {
@@ -43,6 +44,7 @@ export default function SalesReportPage() {
   const [customerId, setCustomerId] = useState("");
   const [productId, setProductId] = useState("");
   const [metric, setMetric] = useState<"faturamento" | "lucro">("faturamento");
+  const seeCost = useCanSeeCost();
 
   const custName = (id: string) => customers.find((c) => c.id === id)?.name ?? "Cliente excluído";
 
@@ -104,22 +106,15 @@ export default function SalesReportPage() {
   const filtersLabel = [customerId && `Cliente: ${custName(customerId)}`, productId && `Produto: ${products.find((p) => p.id === productId)?.name}`].filter(Boolean) as string[];
 
   const csv = () => {
+    // sem permissão de ver lucro e custo, essas colunas não saem no arquivo
+    const head = ["Data", "Venda", "Cliente", "Produto", "Quantidade", "Preço unitário", "Venda"];
     downloadCSV(
       `relatorio-vendas_${range.from}_${range.to}.csv`,
-      ["Data", "Venda", "Cliente", "Produto", "Quantidade", "Preço unitário", "Custo unitário", "Venda", "Custo", "Lucro", "Lucro %"],
-      sorted.map((r) => [
-        dateBR(r.date),
-        r.code,
-        r.customer,
-        r.product,
-        r.qty,
-        csvMoney(r.unitPrice),
-        csvMoney(r.unitCost),
-        csvMoney(r.subtotal),
-        csvMoney(r.cost),
-        csvMoney(r.profit),
-        profitPct(r.percent),
-      ]),
+      seeCost ? [...head, "Custo unitário", "Custo", "Lucro", "Lucro %"] : head,
+      sorted.map((r) => {
+        const base = [dateBR(r.date), r.code, r.customer, r.product, r.qty, csvMoney(r.unitPrice), csvMoney(r.subtotal)];
+        return seeCost ? [...base, csvMoney(r.unitCost), csvMoney(r.cost), csvMoney(r.profit), profitPct(r.percent)] : base;
+      }),
     );
     toast.success("CSV exportado", { description: `${sorted.length} linhas` });
   };
@@ -162,10 +157,10 @@ export default function SalesReportPage() {
       <StaggerItem>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
           <SummaryCard className="lg:col-span-3" label="Total vendido" value={total} format={money} sub={rows.length ? <ProfitLine profit={profit} percent={percent} /> : undefined} />
-          <SummaryCard className="lg:col-span-3" label="Lucro total" value={profit} format={money} sub={<span className="t-data">{profitPct(percent)} sobre o custo</span>} />
+          {seeCost && <SummaryCard className="lg:col-span-3" label="Lucro total" value={profit} format={money} sub={<span className="t-data">{profitPct(percent)} sobre o custo</span>} />}
           <SummaryCard className="lg:col-span-2" label="Número de vendas" value={filteredSales.length} format={(v) => int(Math.round(v))} sub={<span className="t-data">{int(units)} un.</span>} />
           <SummaryCard className="lg:col-span-2" label="Ticket médio" value={filteredSales.length ? total / filteredSales.length : 0} format={money} />
-          <SummaryCard className="sm:col-span-2 lg:col-span-2" label="Lucro médio por venda" value={filteredSales.length ? profit / filteredSales.length : 0} format={money} />
+          {seeCost && <SummaryCard className="sm:col-span-2 lg:col-span-2" label="Lucro médio por venda" value={filteredSales.length ? profit / filteredSales.length : 0} format={money} />}
         </div>
       </StaggerItem>
 
@@ -184,7 +179,7 @@ export default function SalesReportPage() {
                 title={metric === "lucro" ? "Evolução do lucro" : "Evolução das vendas"}
                 subtitle={series.byDay ? "Por dia" : "Por mês"}
                 actions={
-                  <Tabs
+                  seeCost && <Tabs
                     id="rv-metric"
                     value={metric}
                     onChange={setMetric}
@@ -215,8 +210,8 @@ export default function SalesReportPage() {
                       <SortHeader label="Qtd." active={key === "qty"} dir={dir} onClick={() => toggle("qty")} align="right" />
                       <th scope="col" className="px-4 py-3 text-right text-[13px] font-normal text-ink-soft">Preço unit.</th>
                       <SortHeader label="Venda" active={key === "subtotal"} dir={dir} onClick={() => toggle("subtotal")} align="right" />
-                      <SortHeader label="Custo" active={key === "cost"} dir={dir} onClick={() => toggle("cost")} align="right" />
-                      <SortHeader label="Lucro" active={key === "profit"} dir={dir} onClick={() => toggle("profit")} align="right" className="pr-5" />
+                      {seeCost && <SortHeader label="Custo" active={key === "cost"} dir={dir} onClick={() => toggle("cost")} align="right" />}
+                      {seeCost && <SortHeader label="Lucro" active={key === "profit"} dir={dir} onClick={() => toggle("profit")} align="right" className="pr-5" />}
                     </tr>
                   </thead>
                   <tbody>
@@ -231,10 +226,12 @@ export default function SalesReportPage() {
                         <td className={cn(tdClass, "t-data text-right text-[13px]")}>{int(r.qty)}</td>
                         <td className={cn(tdClass, "t-data text-right text-[13px]")}>{money(r.unitPrice)}</td>
                         <td className={cn(tdClass, "t-data text-right text-[13px] font-medium")}>{money(r.subtotal)}</td>
-                        <td className={cn(tdClass, "t-data text-right text-[13px] text-ink-soft")}>{money(r.cost)}</td>
-                        <td className={cn(tdClass, "pr-5 text-right text-[13px]")}>
-                          <ProfitCell profit={r.profit} percent={r.percent} />
-                        </td>
+                        {seeCost && <td className={cn(tdClass, "t-data text-right text-[13px] text-ink-soft")}>{money(r.cost)}</td>}
+                        {seeCost && (
+                          <td className={cn(tdClass, "pr-5 text-right text-[13px]")}>
+                            <ProfitCell profit={r.profit} percent={r.percent} />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -246,10 +243,12 @@ export default function SalesReportPage() {
                       <td className="t-data px-4 py-3 text-right text-[13px] font-medium">{int(units)}</td>
                       <td />
                       <td className="t-data px-4 py-3 text-right text-[14px] font-medium">{money(total)}</td>
-                      <td className="t-data px-4 py-3 text-right text-[13px] text-ink-soft">{money(totalCost)}</td>
-                      <td className="px-4 py-3 pr-5 text-right text-[13px]">
-                        <ProfitCell profit={profit} percent={percent} />
-                      </td>
+                      {seeCost && <td className="t-data px-4 py-3 text-right text-[13px] text-ink-soft">{money(totalCost)}</td>}
+                      {seeCost && (
+                        <td className="px-4 py-3 pr-5 text-right text-[13px]">
+                          <ProfitCell profit={profit} percent={percent} />
+                        </td>
+                      )}
                     </tr>
                   </tfoot>
                 </TableShell>

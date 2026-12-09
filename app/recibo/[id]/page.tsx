@@ -13,6 +13,9 @@ import { useUI } from "@/lib/store/ui";
 import { hasFeature } from "@/lib/plans";
 import { maskCPFView, maskPixView, periodLabel } from "@/lib/domain/payroll";
 import { dateBR, dateTimeBR, money } from "@/lib/format";
+import { brandName, useActiveBrand } from "@/lib/store/brand";
+import { accessibleBrand } from "@/lib/color";
+import { BrandLogo } from "@/components/features/brand/BrandPreview";
 
 /** Valor por extenso não é obrigatório; o recibo traz valor, período, discriminação e assinatura. */
 function Receipt() {
@@ -23,6 +26,10 @@ function Receipt() {
   const p = useTeam((s) => s.payments.find((x) => x.id === id));
   const e = useTeam((s) => s.employees.find((x) => x.id === p?.employeeId));
   const watermark = useUI((s) => !hasFeature(s.plan, "recibo-sem-marca"));
+  // marca própria (Deluxe): logo, nome, cor e rodapé do negócio
+  const brand = useActiveBrand();
+  const branded = !!brand.logo || !!brand.businessName;
+  const accent = accessibleBrand(brand.primary).brand;
 
   useEffect(() => {
     document.title = p ? `${proof ? "Comprovante" : "Recibo"} #${p.code} · ${p.employeeName}` : "Recibo · Evo";
@@ -54,10 +61,14 @@ function Receipt() {
             Feito com Evo
           </span>
         )}
-        <header className="flex items-start justify-between gap-4 border-b border-[var(--line-light)] pb-5">
-          <div>
-            <p className="t-caption text-ink-soft">{proof ? "Comprovante de pagamento" : "Recibo de pagamento"}</p>
-            <h1 className="t-h3 mt-1">{session!.business}</h1>
+        <header className="flex items-start justify-between gap-4 border-b pb-5" style={{ borderColor: branded ? accent : undefined }}>
+          <div className="flex items-start gap-3">
+            {branded && <BrandLogo brand={brand} size={48} />}
+            <div>
+              <p className="t-caption text-ink-soft">{proof ? "Comprovante de pagamento" : "Recibo de pagamento"}</p>
+              <h1 className="t-h3 mt-1">{brandName(brand, session!.business)}</h1>
+              {(brand.business.doc || brand.business.address) && <p className="t-caption text-ink-soft">{[brand.business.doc, brand.business.address, brand.business.phone].filter(Boolean).join(" · ")}</p>}
+            </div>
           </div>
           <div className="text-right">
             <p className="t-data text-[14px]">Nº {String(p.code).padStart(4, "0")}</p>
@@ -130,8 +141,11 @@ function Receipt() {
 
         <footer className="mt-10 flex items-center justify-between border-t border-[var(--line-light)] pt-4 text-[12px] text-ink-soft">
           {watermark && <strong className="mr-1 text-ink">Feito com Evo.</strong>}
-          <span>Documento gerado pela Evo. Não substitui folha de pagamento, eSocial ou obrigações trabalhistas.</span>
-          <LogoHorizontal height={18} />
+          <span>
+            {branded && brand.business.receiptFooter && <strong className="mr-1 text-ink">{brand.business.receiptFooter}</strong>}
+            Documento gerado pela Evo. Não substitui folha de pagamento, eSocial ou obrigações trabalhistas.
+          </span>
+          {!branded && <LogoHorizontal height={18} />}
         </footer>
       </article>
     </div>

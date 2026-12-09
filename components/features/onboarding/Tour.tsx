@@ -12,6 +12,7 @@ import { useUI } from "@/lib/store/ui";
 import { useAuth } from "@/lib/store/auth";
 import { firstName } from "@/lib/format";
 import { Cube } from "@/components/brand/Logo";
+import { hasFeature } from "@/lib/plans";
 
 interface Step {
   target?: string;
@@ -24,6 +25,7 @@ function useSteps(): Step[] {
   const vocab = useVocab();
   const pains = useProfile((s) => s.pains);
   const teamSize = useProfile((s) => s.teamSize);
+  const plan = useUI((s) => s.plan);
   return useMemo(() => {
     const steps: Step[] = [
       { title: "Boas-vindas à Evo", body: "Em 1 minuto eu te mostro onde fica cada coisa. Você pode pular quando quiser." },
@@ -35,9 +37,14 @@ function useSteps(): Step[] {
     if (pains.includes("lucro")) steps.push({ target: "nav-caixa", title: "Caixa e lucro do dia", body: "Abra o caixa de manhã e feche à noite: você vê quanto vendeu e quanto lucrou." });
     if (pains.includes("equipe") || (teamSize && teamSize !== "so-eu")) steps.push({ target: "nav-equipe", title: "Equipe e pagamentos", body: "Cadastre quem trabalha com você, a comissão e o dia de pagar. Eu te lembro na véspera." });
     if (pains.includes("contatos") || pains.includes("cobrar")) steps.push({ target: "nav-clientes", title: `Seus ${vocab.customers}`, body: "Contato, histórico de compras e quem ainda está devendo." });
+    // Deluxe: só aparece o que o plano libera (plano "teste" libera tudo)
+    if (hasFeature(plan, "cobranca")) steps.push({ target: "nav-cobrancas", title: "Cobre sem correr atrás", body: "Gere Pix, boleto ou link de cartão. Quando o cliente paga, a venda dá baixa sozinha e o WhatsApp lembra quem esqueceu." });
+    if (hasFeature(plan, "dre-fluxo")) steps.push({ target: "nav-financeiro", title: "O mês fechou no azul?", body: "O DRE mostra o lucro de verdade e o fluxo de caixa avisa antes do saldo ficar negativo." });
+    if (hasFeature(plan, "filiais")) steps.push({ target: "nav-unidades", title: "Duas lojas, um painel", body: "Troque a unidade no topo da tela ou veja as duas lado a lado." });
+    if (hasFeature(plan, "marca-propria")) steps.push({ target: "nav-perfil", title: "Com a sua cara", body: "Logo e cores no sistema, nos recibos e no seu site." });
     steps.push({ target: "checklist", title: "Seus primeiros passos", body: "Siga essa lista para deixar o sistema com a cara do seu negócio. Cada item marca sozinho." });
     return steps;
-  }, [vocab, pains, teamSize]);
+  }, [plan, vocab, pains, teamSize]);
 }
 
 const PAD = 8;

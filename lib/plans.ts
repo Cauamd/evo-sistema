@@ -18,6 +18,24 @@ export const EVO_CONTACT = {
   instagramUrl: "https://instagram.com/evo_sistemas",
 };
 
+/** Onde cada recurso mora no sistema: em /planos, o item leva à prévia (bloqueada ou não) */
+export const FEATURE_HREF: Partial<Record<FeatureId, string>> = {
+  cobranca: "/cobrancas",
+  "lembretes-whatsapp": "/cobrancas?aba=lembretes",
+  conciliacao: "/conciliacao",
+  "dre-fluxo": "/financeiro",
+  "pagamento-equipe-pix": "/equipe",
+  "usuarios-ilimitados": "/equipe?aba=acessos",
+  "perfis-acesso": "/equipe?aba=acessos",
+  filiais: "/unidades",
+  "marca-propria": "/perfil?aba=personalizacao",
+  "backup-diario": "/configuracoes?aba=seguranca",
+  "landing-basica": "/site",
+  "landing-dominio": "/site",
+  implantacao: "/implantacao",
+  "suporte-prioritario": "/suporte",
+};
+
 export function evoWhatsApp(message: string) {
   return `https://wa.me/${EVO_CONTACT.whatsapp}?text=${encodeURIComponent(message)}`;
 }

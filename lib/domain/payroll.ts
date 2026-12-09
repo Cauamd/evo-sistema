@@ -19,6 +19,10 @@ export interface Employee {
   /** Dia do mês do pagamento (1 a 31; em meses curtos vira o último dia) */
   payDay: number;
   active: boolean;
+  /** Unidade onde trabalha (Deluxe: 2 unidades) */
+  unitId?: ID;
+  /** Meta de vendas do mês (R$), aparece no painel do funcionário */
+  goal?: number;
   createdAt: string;
 }
 

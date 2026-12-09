@@ -2,6 +2,7 @@
 
 import { cn, money } from "@/lib/format";
 import { useTone } from "./tone";
+import { useCanSeeCost } from "@/lib/access";
 
 /** 60% · 37,5% · -12% (uma casa só quando precisa) */
 export function profitPct(v: number) {
@@ -18,6 +19,8 @@ export function profitColor(profit: number, tone: "light" | "dark") {
 export function ProfitLine({ profit, percent, label = "Lucro", className, tone: toneProp }: { profit: number; percent: number; label?: string; className?: string; tone?: "light" | "dark" }) {
   const ctx = useTone();
   const tone = toneProp ?? ctx;
+  // sem a permissão "ver lucro e custo", o lucro some (não fica nem o rótulo)
+  if (!useCanSeeCost()) return null;
   return (
     <span className={cn("t-data inline-flex flex-wrap items-baseline gap-x-1", profitColor(profit, tone), className)}>
       {label && <span>{label}</span>}
@@ -31,6 +34,12 @@ export function ProfitLine({ profit, percent, label = "Lucro", className, tone: 
 /** Para células de tabela: valor em cima, % embaixo */
 export function ProfitCell({ profit, percent, className }: { profit: number; percent: number; className?: string }) {
   const tone = useTone();
+  if (!useCanSeeCost())
+    return (
+      <span className="t-data text-ink-soft/60" aria-label="Oculto para o seu acesso">
+        —
+      </span>
+    );
   return (
     <span className={cn("t-data inline-flex flex-col items-end leading-5", profitColor(profit, tone), className)}>
       <span>{money(profit)}</span>

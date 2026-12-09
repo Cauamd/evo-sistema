@@ -123,6 +123,8 @@ export const employeeSchema = z
     commissionPct: z.number({ message: "Digite a comissão" }).min(0, "Não pode ser negativa").max(100, "No máximo 100%"),
     payDay: z.number({ message: "Escolha o dia" }).int().min(1, "Entre 1 e 31").max(31, "Entre 1 e 31"),
     active: z.boolean(),
+    unitId: z.string().optional(),
+    goal: z.number({ message: "Digite a meta" }).min(0, "Não pode ser negativa").optional(),
   })
   .refine((v) => v.payType === "comissao" || v.amount > 0, { path: ["amount"], message: "Digite o valor do salário ou da diária" })
   .refine((v) => v.payType !== "comissao" || v.commissionPct > 0, { path: ["commissionPct"], message: "Quem ganha por comissão precisa de um percentual" });

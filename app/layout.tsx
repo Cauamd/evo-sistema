@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, IBM_Plex_Mono } from "next/font/google";
 import { Providers } from "@/components/layout/Providers";
+import { BRAND_BOOT_SCRIPT } from "@/lib/brandBoot";
 import "./globals.css";
 
 /*
@@ -39,7 +40,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR" className={`${evo.variable} ${plexMono.variable} h-full antialiased`}>
+    <html lang="pt-BR" className={`${evo.variable} ${plexMono.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Marca própria antes da primeira pintura (sem piscar a cor Evo no reload) */}
+        <script dangerouslySetInnerHTML={{ __html: BRAND_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full">
         <Providers>{children}</Providers>
       </body>

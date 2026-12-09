@@ -12,6 +12,53 @@ import { useAuth } from "@/lib/store/auth";
 import { useUI } from "@/lib/store/ui";
 import { PLAN_LABEL } from "@/lib/plans";
 import { MONTHS, MONTHS_SHORT, capitalize, cn } from "@/lib/format";
+import { Building2, UserCircle } from "lucide-react";
+import { useUnits, unitsApi, useUnitScope } from "@/lib/store/units";
+import { useHasFeature } from "@/lib/store/ui";
+import { getAuthProvider } from "@/lib/auth/provider";
+
+/** Seletor de unidade (Deluxe): Todas / Unidade 1 / Unidade 2. Filtra vendas e painéis. */
+function UnitSwitcher() {
+  const ok = useHasFeature("filiais");
+  const units = useUnits((s) => s.units);
+  const scope = useUnitScope();
+  if (!ok || units.length < 2) return null;
+  const label = scope === "all" ? "Todas as unidades" : (units.find((u) => u.id === scope)?.name ?? "Unidade");
+  const opts = [{ id: "all", name: "Todas as unidades" }, ...units];
+  return (
+    <Popover
+      label={`Unidade: ${label}`}
+      triggerClassName={cn(iconBtn, "px-4")}
+      trigger={
+        <>
+          <Building2 className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
+          <span className="hidden max-w-[140px] truncate text-[13px] text-lav-clara md:inline">{label}</span>
+          <ChevronDown className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+        </>
+      }
+    >
+      {(close) => (
+        <ul className="w-[240px] p-2" role="listbox" aria-label="Escolher unidade">
+          {opts.map((u) => (
+            <li key={u.id}>
+              <button
+                role="option"
+                aria-selected={scope === u.id}
+                onClick={() => {
+                  unitsApi.setCurrent(u.id);
+                  close();
+                }}
+                className={cn("flex w-full items-center rounded-[10px] px-3 py-2.5 text-left text-[14px]", scope === u.id ? "bg-lav-clara font-medium text-ink" : "text-lav-suave hover:bg-surface-2 hover:text-lav-clara")}
+              >
+                {u.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Popover>
+  );
+}
 
 const iconBtn =
   "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[var(--line)] bg-surface-1 px-3 text-lav-suave transition-colors hover:border-[var(--line-hover)] hover:text-lav-clara";
@@ -165,7 +212,6 @@ function Notifications() {
 
 function UserMenu() {
   const session = useAuth((s) => s.session);
-  const logout = useAuth((s) => s.logout);
   const plan = useUI((s) => s.plan);
   const router = useRouter();
   if (!session) return null;
@@ -178,7 +224,7 @@ function UserMenu() {
           <Avatar name={session.name} size={40} />
           <span className="hidden min-w-0 xl:block">
             <span className="block max-w-[160px] truncate text-[14px] font-semibold leading-5 text-lav-clara">{session.name}</span>
-            <span className="block max-w-[160px] truncate text-[12px] leading-4 text-lav-suave/80">{PLAN_LABEL[plan]}</span>
+            <span className="block max-w-[160px] truncate text-[12px] leading-4 text-lav-suave/80">{session.kind === "employee" ? "Funcionário" : PLAN_LABEL[plan]}</span>
           </span>
           <ChevronDown className="hidden h-4 w-4 text-lav-suave xl:block" strokeWidth={1.75} aria-hidden />
         </>
@@ -192,15 +238,23 @@ function UserMenu() {
             <p className="t-data mt-1 truncate text-[12px] text-lav-suave/60">{session.email}</p>
           </div>
           <div className="my-1 h-px bg-[var(--line)]" />
+          {session.kind === "employee" ? (
+            <Link href="/meu-painel" onClick={close} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] text-lav-suave hover:bg-surface-2 hover:text-lav-clara">
+              <UserCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Meu painel
+            </Link>
+          ) : (
+            <>
           <Link href="/configuracoes" onClick={close} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] text-lav-suave hover:bg-surface-2 hover:text-lav-clara">
             <Settings className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Configurações
           </Link>
           <Link href="/planos" onClick={close} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] text-lav-suave hover:bg-surface-2 hover:text-lav-clara">
             <Crown className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Planos
           </Link>
+            </>
+          )}
           <button
-            onClick={() => {
-              logout();
+            onClick={async () => {
+              await getAuthProvider().logout();
               router.replace("/login");
             }}
             className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] text-lav-suave hover:bg-surface-2 hover:text-lav-clara"
@@ -234,6 +288,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <div className="hidden sm:block" data-tour="period">
           <PeriodPicker />
         </div>
+        <UnitSwitcher />
         <Notifications />
         <UserMenu />
       </div>

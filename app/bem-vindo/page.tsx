@@ -1,4 +1,5 @@
 "use client";
+import { seedDeluxeDemo } from "@/lib/demoSeed";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -122,6 +123,7 @@ function Wizard() {
       // conta nova: dados de exemplo com a cara do negócio escolhido
       db.resetToSample(values.businessType);
       teamApi.resetToSample(values.teamSize);
+      seedDeluxeDemo();
       setUI({ tourOpen: true });
     } else {
       for (const c of CATEGORIES_BY_TYPE[values.businessType]) listsApi.ensure("categories", c);

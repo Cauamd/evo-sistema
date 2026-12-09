@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
@@ -14,6 +15,40 @@ import { AuthError, DEMO, useAuth } from "@/lib/store/auth";
 import { loginSchema, type LoginValues } from "@/lib/validators";
 import { delay } from "@/lib/store/db";
 import { useUI } from "@/lib/store/ui";
+import { Tabs } from "@/components/ui/primitives";
+import { StaffLogin } from "@/components/features/auth/StaffLogin";
+
+/** Duas portas: o dono (e-mail) e o funcionário (usuário e senha criados pelo dono) */
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginDoors />
+    </Suspense>
+  );
+}
+
+function LoginDoors() {
+  const params = useSearchParams();
+  const [who, setWho] = useState<"dono" | "funcionario">(params.get("funcionario") ? "funcionario" : "dono");
+  return (
+    <>
+      <Tabs
+        tone="dark"
+        id="login-tabs"
+        className="mb-5"
+        value={who}
+        onChange={setWho}
+        items={[
+          { value: "dono", label: "Sou o dono" },
+          { value: "funcionario", label: "Sou funcionário" },
+        ]}
+      />
+      <div role="tabpanel" aria-label={who === "dono" ? "Entrar como dono" : "Entrar como funcionário"}>
+        {who === "dono" ? <OwnerLogin /> : <StaffLogin />}
+      </div>
+    </>
+  );
+}
 
 function ForgotModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [email, setEmail] = useState("");
@@ -62,7 +97,7 @@ function ForgotModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   );
 }
 
-export default function LoginPage() {
+function OwnerLogin() {
   const { finish } = useAuthShell();
   const [done, setDone] = useState(false);
   const login = useAuth((s) => s.login);

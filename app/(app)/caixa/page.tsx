@@ -17,6 +17,7 @@ import { Field, Input } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { Badge, Callout, Card, CountUp, EmptyState, PageHeader, PageSkeleton, SectionTag, useSimulatedLoading } from "@/components/ui/primitives";
 import { ProfitLine } from "@/components/ui/Profit";
+import { useCanSeeCost, useCanSpecial } from "@/lib/access";
 import { LevelGate } from "@/components/layout/LockedModuleModal";
 
 const ENTRY_LABEL: Record<CashEntryType, string> = { venda: "Venda", estorno: "Estorno", sangria: "Sangria", suprimento: "Suprimento" };
@@ -246,6 +247,8 @@ function CashInner() {
   const loading = useSimulatedLoading();
   const advanced = useHasModule("caixa", "avancado");
   const reduce = useReducedMotion();
+  const seeCost = useCanSeeCost();
+  const canClose = useCanSpecial("fecharCaixa");
   const open = useOpenCash();
   const sales = useAllSales();
   const [move, setMove] = useState<"sangria" | "suprimento" | null>(null);
@@ -269,9 +272,11 @@ function CashInner() {
               <Button variant="secondary" icon={<ArrowDownCircle className="h-4 w-4" strokeWidth={1.75} />} onClick={() => setMove("suprimento")}>
                 Suprimento
               </Button>
-              <Button variant="primary" icon={<Lock className="h-4 w-4" strokeWidth={1.75} />} onClick={() => setClosing(true)}>
-                Fechar caixa
-              </Button>
+              {canClose && (
+                <Button variant="primary" icon={<Lock className="h-4 w-4" strokeWidth={1.75} />} onClick={() => setClosing(true)}>
+                  Fechar caixa
+                </Button>
+              )}
             </div>
           )
         }
@@ -287,7 +292,9 @@ function CashInner() {
               { label: "Vendas recebidas", value: s.sales - s.refunds },
               { label: "Lucro das vendas", value: s.profit.profit },
               { label: "Saldo total (todas as formas)", value: s.netTotal },
-            ].map((k, i) => (
+            ]
+              .filter((k) => seeCost || k.label !== "Lucro das vendas")
+              .map((k, i) => (
               <motion.div key={k.label} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0 : i * 0.05 }}>
                 <Card className={cn("h-full p-5", k.dark && "border-[var(--line)] bg-[linear-gradient(160deg,#0A0B1E_0%,#12143A_100%)] text-lav-clara")}>
                   <p className={cn("text-[14px]", k.dark ? "text-lav-suave" : "text-ink-soft")}>{k.label}</p>

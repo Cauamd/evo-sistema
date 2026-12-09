@@ -13,6 +13,7 @@ import { useSales } from "@/lib/store/sales";
 import { dailyTotals, inMonth, monthlyProfit, monthlyTotals, sumSales, useAlerts, usePeriod } from "@/lib/insights";
 import { profitPercent, sumSalesProfit } from "@/lib/profit";
 import { ProfitLine, profitPct } from "@/components/ui/Profit";
+import { useCanSeeCost } from "@/lib/access";
 import { MONTHS, MONTHS_SHORT, capitalize, firstName, greeting, int, money, moneyCompact, pct, cn } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { Avatar, Badge, Callout, Card, CardHeader, CountUp, EmptyState, PageSkeleton, ProgressBar, Stagger, StaggerItem, Tabs, TwoTone, useSimulatedLoading } from "@/components/ui/primitives";
@@ -53,7 +54,7 @@ function Kpi({ icon, label, value, format, sub, spark, dark, sparkColor }: { ico
       <div className="flex items-start justify-between gap-3">
         <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl", dark ? "border border-[var(--line)] bg-surface-2 text-lav-deco" : "bg-lav-clara text-indigo")}>{icon}</span>
         <div className="w-[52%] max-w-[140px]">
-          <Sparkline data={spark} dark={dark} height={44} color={sparkColor ?? (dark ? "#A39FFF" : "#5F63F2")} />
+          <Sparkline data={spark} dark={dark} height={44} color={sparkColor ?? (dark ? "var(--brand-chart-dark)" : "var(--brand)")} />
         </div>
       </div>
       <p className={cn("mt-4 text-[14px]", dark ? "text-lav-suave" : "text-ink-soft")}>{label}</p>
@@ -78,6 +79,7 @@ export default function DashboardPage() {
   const alerts = useAlerts();
   const [donutBy, setDonutBy] = useState<"categoria" | "cliente">("categoria");
   const [barMetric, setBarMetric] = useState<"faturamento" | "lucro">("faturamento");
+  const seeCost = useCanSeeCost();
 
   const d = useMemo(() => {
     const monthSales = sales.filter((s) => inMonth(s.date, month, year));
@@ -319,7 +321,7 @@ export default function DashboardPage() {
                   : `Total de ${year}: ${money(d.yearTotal)} · clique numa barra para ver o mês`
               }
               actions={
-                <Tabs
+                seeCost && <Tabs
                   id="bar-metric"
                   value={barMetric}
                   onChange={setBarMetric}
@@ -342,7 +344,7 @@ export default function DashboardPage() {
                     return {
                       label: MONTHS_SHORT[i],
                       value: v,
-                      note: barMetric === "lucro" ? `Vendido ${money(rev)}` : rev > 0 ? `Lucro ${money(prof)} · ${profitPct(profitPercent(prof, cost, rev))}` : undefined,
+                      note: barMetric === "lucro" ? `Vendido ${money(rev)}` : rev > 0 && seeCost ? `Lucro ${money(prof)} · ${profitPct(profitPercent(prof, cost, rev))}` : undefined,
                     };
                   })}
                   selected={month}
@@ -397,7 +399,7 @@ export default function DashboardPage() {
                       <span className="t-data shrink-0 text-[13px] text-ink">{int(p.qty)} un.</span>
                     </div>
                     <div className="mt-1.5 flex items-center gap-3 pl-[30px]">
-                      <ProgressBar value={p.qty} max={d.top[0].qty} color={i === 0 ? "#5F63F2" : "#A8A3E3"} />
+                      <ProgressBar value={p.qty} max={d.top[0].qty} color={i === 0 ? "var(--brand)" : "var(--brand-hover)"} />
                       <span className="t-data w-[92px] shrink-0 text-right text-[12px] text-ink-soft">{money(p.revenue)}</span>
                     </div>
                     <div className="mt-1 pl-[30px] text-right">

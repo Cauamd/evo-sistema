@@ -14,6 +14,7 @@ import { CustomerForm } from "@/components/features/customers/CustomerForm";
 import type { Sale } from "@/lib/types";
 import { ProfitCell, ProfitLine, profitPct } from "@/components/ui/Profit";
 import { sumProfit, sumSalesProfit } from "@/lib/profit";
+import { CustomerReminders } from "@/components/features/charges/CustomerReminders";
 
 function Info({ icon, label, value, mono }: { icon: React.ReactNode; label: string; value?: string; mono?: boolean }) {
   return (
@@ -217,6 +218,7 @@ export default function CustomerPage() {
               <Info icon={<MapPin className="h-4 w-4" strokeWidth={1.75} />} label="Entrega" value={address} />
             </div>
           </Card>
+          <CustomerReminders customerId={customer.id} />
         </StaggerItem>
 
         <StaggerItem className="xl:col-span-2">

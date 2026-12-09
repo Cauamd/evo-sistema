@@ -3,7 +3,9 @@
 import { forwardRef, useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, Layers, Loader2, Lock, Star } from "lucide-react";
+import Link from "next/link";
 import {
+  FEATURE_HREF,
   featuresIntroducedIn,
   freeMonths,
   isFree,
@@ -186,15 +188,32 @@ export const PlanCard = forwardRef<HTMLDivElement, Props>(function PlanCard({ pl
                 Só no Deluxe
               </p>
               <ul className="mt-3 space-y-3">
-                {news.map((f, i) => (
-                  <motion.li key={f.id} initial={{ opacity: 0, x: reduce ? 0 : -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: reduce ? 0 : 0.35 + i * 0.05 }} className="flex items-start gap-2.5">
-                    <Star className="mt-1 h-3.5 w-3.5 shrink-0 text-lav-deco" strokeWidth={1.75} aria-hidden />
-                    <span>
-                      <span className="block text-[14px] font-medium leading-5 text-lav-clara">{f.name}</span>
-                      <span className="block text-[13px] leading-5 text-lav-suave/85">{f.benefit}</span>
-                    </span>
-                  </motion.li>
-                ))}
+                {news.map((f, i) => {
+                  const href = FEATURE_HREF[f.id];
+                  const body = (
+                    <>
+                      <Star className="mt-1 h-3.5 w-3.5 shrink-0 text-lav-deco" strokeWidth={1.75} aria-hidden />
+                      <span>
+                        <span className="block text-[14px] font-medium leading-5 text-lav-clara">
+                          {f.name}
+                          {href && <span className="ml-1 text-[12px] font-normal text-lav-deco underline-offset-2 group-hover:underline">ver como fica →</span>}
+                        </span>
+                        <span className="block text-[13px] leading-5 text-lav-suave/85">{f.benefit}</span>
+                      </span>
+                    </>
+                  );
+                  return (
+                    <motion.li key={f.id} initial={{ opacity: 0, x: reduce ? 0 : -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: reduce ? 0 : 0.35 + i * 0.05 }}>
+                      {href ? (
+                        <Link href={href} className="group flex items-start gap-2.5 rounded-[8px] focus-visible:outline-2 focus-visible:outline-lav-deco">
+                          {body}
+                        </Link>
+                      ) : (
+                        <span className="flex items-start gap-2.5">{body}</span>
+                      )}
+                    </motion.li>
+                  );
+                })}
               </ul>
             </div>
           )}
