@@ -188,7 +188,7 @@ export function recommendPlan(p: Pick<BusinessProfile, "pains" | "salesChannels"
     return { plan: "deluxe", reason: "Com 4 pessoas ou mais, pagar a equipe por Pix com aprovação e ter usuários ilimitados evita erro e economiza tempo." };
   }
   if (p.pains.includes("equipe") || p.teamSize === "4-mais" || p.salesChannels.includes("online") || p.pains.length >= 3) {
-    return { plan: "completo", reason: "Você tem gente ajudando ou vende em vários lugares: o Completo traz Equipe, 3 usuários e landing page." };
+    return { plan: "completo", reason: "Você tem gente ajudando ou vende em vários lugares: o Completo traz Equipe, 3 usuários e desconto na landing page." };
   }
   if (p.pains.some((x) => x === "estoque" || x === "lucro" || x === "cobrar") || (p.teamSize && p.teamSize !== "so-eu")) {
     return { plan: "pro", reason: "Sem limites, com Estoque e Caixa e todos os módulos no Básico." };

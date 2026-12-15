@@ -14,6 +14,7 @@ import {
   planAtLeast,
   offerLevel,
   type FeatureGroup,
+  type LandingLevel,
   type LimitKind,
   type Plan,
   type PlanTier,
@@ -67,7 +68,16 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
         detail: f.benefit,
       })),
       ...(g === "marca"
-        ? [{ id: "landing", label: "Landing page", cell: (p: Plan) => (p.landing === "escolha" ? "Você escolhe" : p.landing ? LANDING_LABEL[p.landing] : undefined) }]
+        ? [
+            {
+              id: "landing",
+              label: "Desconto na landing page",
+              cell: (p: Plan) => {
+                const d = Object.entries(p.landingDiscount ?? {}) as [LandingLevel, number][];
+                return d.length ? d.map(([l, v]) => `${v}% ${LANDING_LABEL[l]}`).join(" · ") : undefined;
+              },
+            },
+          ]
         : []),
     ],
   })),

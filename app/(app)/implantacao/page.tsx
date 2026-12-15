@@ -23,7 +23,7 @@ const STEPS: { id: DeployStep; title: string; desc: string; href: string; cta: s
   { id: "equipe", title: "Equipe e acessos", desc: "Cada funcionário com o próprio login e permissões.", href: "/equipe?aba=acessos", cta: "Configurar" },
   { id: "marca", title: "Sua marca", desc: "Logo e cores no sistema, recibos e site.", href: "/perfil?aba=personalizacao", cta: "Personalizar" },
   { id: "cobranca", title: "Cobrança", desc: "Conecte a conta do gateway para Pix e boleto.", href: "/configuracoes?aba=cobranca", cta: "Conectar" },
-  { id: "site", title: "Seu site", desc: "Escolha o modelo e publique.", href: "/site", cta: "Montar site" },
+  { id: "site", title: "Seu site", desc: "Escolha o modelo e chame a Evo no WhatsApp.", href: "/site", cta: "Montar site" },
   { id: "treinamento", title: "Treinamento de 1h", desc: "Uma chamada com a Evo para tirar todas as dúvidas.", href: "#treinamento", cta: "Agendar" },
 ];
 const SLOTS = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00"];
@@ -32,7 +32,7 @@ function useAutoDone(): Record<DeployStep, boolean> {
   const brand = useBrandStore((s) => s.brand);
   const creds = useTeam((s) => Object.keys(s.credentials).length);
   const connected = useCharges((s) => s.gateway.connected);
-  const published = useSite((s) => !!s.publishedAt);
+  const published = useSite((s) => !!s.requestedAt);
   const products = useDB((s) => s.products.length);
   const training = useSupport((s) => !!s.training);
   return { dados: !!brand.business.doc && !!brand.business.phone, planilha: products >= 10, equipe: creds > 0, marca: !!brand.logo || brand.primary.toLowerCase() !== EVO_BRAND.primary, cobranca: connected, site: published, treinamento: training };

@@ -74,7 +74,7 @@ export const NAV: NavItem[] = [
   { href: "/equipe", label: "Equipe", icon: UsersRound, section: "equipe", module: "equipe", perm: "equipe", tour: "nav-equipe" },
 
   { href: "/unidades", label: "Unidades", icon: Building2, section: "empresa", feature: "filiais", perm: "unidades", tour: "nav-unidades" },
-  { href: "/site", label: "Meu site", icon: Globe, section: "empresa", feature: "landing-basica", perm: "site", tour: "nav-site" },
+  { href: "/site", label: "Meu site", icon: Globe, section: "empresa", perm: "site", tour: "nav-site" },
   { href: "/perfil", label: "Perfil e marca", icon: Palette, section: "empresa", ownerOnly: true, tour: "nav-perfil" },
   { href: "/implantacao", label: "Implantação", icon: Rocket, section: "empresa", feature: "implantacao", ownerOnly: true },
   { href: "/suporte", label: "Suporte", icon: LifeBuoy, section: "empresa" },

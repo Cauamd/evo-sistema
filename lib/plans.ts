@@ -30,8 +30,8 @@ export const FEATURE_HREF: Partial<Record<FeatureId, string>> = {
   filiais: "/unidades",
   "marca-propria": "/perfil?aba=personalizacao",
   "backup-diario": "/configuracoes?aba=seguranca",
-  "landing-basica": "/site",
-  "landing-dominio": "/site",
+  "desconto-landing": "/site",
+  "desconto-landing-deluxe": "/site",
   implantacao: "/implantacao",
   "suporte-prioritario": "/suporte",
 };
@@ -74,7 +74,7 @@ export type LandingLevel = "basica" | "intermediaria" | "completa";
 export const LANDING_LABEL: Record<LandingLevel, string> = {
   basica: "Básica",
   intermediaria: "Intermediária",
-  completa: "Completa",
+  completa: "Avançada",
 };
 
 /* ------------------------------------------------------------------ */
@@ -115,8 +115,8 @@ export interface Plan {
   limits: PlanLimits;
   /** Resumo dos módulos, mostrado no card antes dos recursos novos */
   modulesSummary: string;
-  /** Landing page incluída: nível fixo ou "escolha" (o cliente escolhe o modelo) */
-  landing?: LandingLevel | "escolha";
+  /** Desconto (%) na landing page, por nível. A Evo monta a página junto com o cliente. */
+  landingDiscount?: Partial<Record<LandingLevel, number>>;
   /** Selos do card. Só aparecem quando há texto. */
   badge?: string;
   cta: string;
@@ -158,7 +158,7 @@ export const PLANS: Plan[] = [
     levels: { ...allAt("basico"), vendas: "intermediario", compras: "intermediario" },
     limits: { ...NO_LIMITS, usuarios: 3 },
     modulesSummary: "Vendas e Compras no Intermediário + Equipe básica",
-    landing: "basica",
+    landingDiscount: { basica: 20 },
     badge: "Mais popular",
     cta: "Quero o Completo",
   },
@@ -170,7 +170,7 @@ export const PLANS: Plan[] = [
     levels: allAt("avancado"),
     limits: { ...NO_LIMITS, usuarios: null },
     modulesSummary: "Todos os módulos no nível Avançado",
-    landing: "escolha",
+    landingDiscount: { basica: 35, intermediaria: 25, completa: 20 },
     highlight: true,
     badge: "Mais completo",
     cta: "Quero o Deluxe",
@@ -203,7 +203,7 @@ export type FeatureId =
   | "contas-pagar"
   | "equipe-basica"
   | "perfis-acesso"
-  | "landing-basica"
+  | "desconto-landing"
   | "exportar-pdf"
   | "suporte-whatsapp"
   | "cobranca"
@@ -215,7 +215,7 @@ export type FeatureId =
   | "marca-propria"
   | "lembretes-whatsapp"
   | "backup-diario"
-  | "landing-dominio"
+  | "desconto-landing-deluxe"
   | "implantacao"
   | "suporte-prioritario";
 
@@ -254,7 +254,7 @@ export const FEATURES: Feature[] = [
   { id: "contas-pagar", name: "Contas a pagar", benefit: "Nenhum boleto de fornecedor esquecido.", minPlan: "completo", group: "vendas" },
   { id: "equipe-basica", name: "Equipe: agenda, recibo e comissão", benefit: "Saiba quanto pagar e quando, com recibo.", minPlan: "completo", group: "equipe" },
   { id: "perfis-acesso", name: "3 usuários com perfis de acesso", benefit: "Cada um vê só o que precisa.", minPlan: "completo", group: "dados" },
-  { id: "landing-basica", name: "Landing page Básica", benefit: "Uma página do seu negócio com botão de WhatsApp.", minPlan: "completo", group: "marca" },
+  { id: "desconto-landing", name: "20% de desconto na landing Básica", benefit: "A Evo monta sua página com você, mais barato.", minPlan: "completo", group: "marca" },
   { id: "exportar-pdf", name: "Exportar em PDF", benefit: "Relatórios prontos para enviar ou imprimir.", minPlan: "completo", group: "dados" },
   { id: "suporte-whatsapp", name: "Suporte no WhatsApp", benefit: "Atendimento em horário comercial.", minPlan: "completo", group: "suporte" },
   // Deluxe (exclusivos)
@@ -267,10 +267,13 @@ export const FEATURES: Feature[] = [
   { id: "marca-propria", name: "Marca própria", benefit: "Seu logo e suas cores no sistema, recibos e orçamentos.", minPlan: "deluxe", group: "marca" },
   { id: "lembretes-whatsapp", name: "Lembretes de cobrança no WhatsApp", benefit: "A Evo lembra o cliente por você, no dia certo.", minPlan: "deluxe", group: "financeiro", integration: "whatsapp" },
   { id: "backup-diario", name: "Backup diário e histórico de alterações", benefit: "Volte atrás em qualquer mudança.", minPlan: "deluxe", group: "dados", integration: "nuvem" },
-  { id: "landing-dominio", name: "Landing Intermediária com domínio próprio", benefit: "Seu site no seu endereço, no modelo que escolher.", minPlan: "deluxe", group: "marca" },
+  { id: "desconto-landing-deluxe", name: "Até 35% de desconto na landing page", benefit: "35% na Básica, 25% na Intermediária e 20% na Avançada.", minPlan: "deluxe", group: "marca" },
   { id: "implantacao", name: "Implantação com 1h de treinamento", benefit: "A Evo configura tudo junto com você.", minPlan: "deluxe", group: "suporte" },
   { id: "suporte-prioritario", name: "Suporte prioritário", benefit: "Resposta em até 2h úteis.", minPlan: "deluxe", group: "suporte" },
 ];
+
+/** Desconto (%) do plano na landing de um nível. O teste grátis não dá desconto. */
+export const landingDiscount = (plan: PlanId, level: LandingLevel) => (plan === "teste" ? 0 : (planById(plan).landingDiscount?.[level] ?? 0));
 
 export const featureById = (id: FeatureId) => FEATURES.find((f) => f.id === id)!;
 

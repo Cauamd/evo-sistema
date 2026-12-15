@@ -26,7 +26,7 @@ const ARTICLES = [
   { id: "a5", title: "Conciliar o extrato do banco", tags: "extrato ofx csv conciliacao banco", body: "Baixe o extrato em OFX no app do banco e importe em Conciliação. A Evo sugere o par de cada lançamento; é só aceitar ou criar um lançamento novo." },
   { id: "a6", title: "Fazer e restaurar backup", tags: "backup seguranca restaurar senha", body: "Em Configurações → Segurança, toque em “Fazer backup agora”. O arquivo sai criptografado com a sua senha. Para voltar, use “Restaurar de arquivo”." },
   { id: "a7", title: "Colocar meu logo nos recibos", tags: "marca logo recibo personalizacao cor", body: "Em Perfil → Personalização, envie o logo e escolha as cores. Recibos, orçamentos e o site passam a usar a sua marca." },
-  { id: "a8", title: "Ligar meu domínio no site", tags: "site dominio dns landing", body: "Em Site → Domínio, digite o domínio e crie os registros DNS mostrados no painel onde você comprou. Depois, toque em “Verificar”." },
+  { id: "a8", title: "Como ter meu site", tags: "site dominio landing pagina", body: "Em Meu site, escolha o tipo de landing e o modelo, preencha as informações do negócio e toque em “Montar com a Evo no WhatsApp”. A gente monta a página com você, inclusive o domínio. Nos planos Completo e Deluxe a landing sai com desconto." },
 ];
 
 function useNow(ms = 30000) {

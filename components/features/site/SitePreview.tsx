@@ -1,7 +1,7 @@
 "use client";
 
 import { Clock, MapPin, MessageCircle, ShoppingBag } from "lucide-react";
-import { LANDING_MODELS } from "@/lib/plans";
+import { LANDING_MODELS, type LandingLevel } from "@/lib/plans";
 import { accessibleBrand } from "@/lib/color";
 import type { Brand } from "@/lib/store/brand";
 import type { SiteContent } from "@/lib/store/site";
@@ -11,8 +11,9 @@ import { BrandLogo } from "@/components/features/brand/BrandPreview";
 
 type Model = (typeof LANDING_MODELS)[number];
 
-/** Prévia da landing: usa o modelo escolhido e as cores da marca (Personalização) */
-export function SitePreview({ content, modelId, brand, products, device, flags }: { content: SiteContent; modelId: string; brand: Brand; products: Product[]; device: "mobile" | "desktop"; flags: { gallery: boolean; map: boolean; form: boolean; storefront: boolean } }) {
+/** Prévia ilustrativa da landing: modelo escolhido, cores da marca e o que cada nível acrescenta */
+export function SitePreview({ content, modelId, brand, products, device, level }: { content: SiteContent; modelId: string; brand: Brand; products: Product[]; device: "mobile" | "desktop"; level: LandingLevel }) {
+  const flags = { extras: level !== "basica", storefront: level === "completa" };
   const model: Model = LANDING_MODELS.find((m) => m.id === modelId) ?? LANDING_MODELS[0];
   const custom = brand.primary !== "#5F63F2" || !!brand.logo;
   const accent = accessibleBrand(custom ? brand.primary : model.colors[1]);
@@ -79,32 +80,21 @@ export function SitePreview({ content, modelId, brand, products, device, flags }
             </div>
           </section>
         )}
-        {flags.gallery && content.gallery.length > 0 && (
-          <section className="px-5 pb-8">
-            <p className="text-[15px] font-semibold">Galeria</p>
-            <div className={cn("mt-3 grid gap-2", mobile ? "grid-cols-3" : "grid-cols-6")}>
-              {content.gallery.map((g, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} src={g} alt="" className="aspect-square w-full rounded-[8px] object-cover" />
-              ))}
-            </div>
-          </section>
-        )}
         <section className={cn("grid gap-4 px-5 pb-8", !mobile && "grid-cols-2")}>
           <div className="space-y-2 text-[13px]">
             <p className="flex items-start gap-2">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden /> {content.hours}
+              <Clock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden /> {content.hours || "Seu horário"}
             </p>
             <p className="flex items-start gap-2">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden /> {content.address}
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden /> {content.address || "Seu endereço"}
             </p>
-            {flags.map && content.showMap && (
+            {flags.extras && content.address && (
               <div className="flex h-28 items-center justify-center rounded-[12px] text-[12px]" style={{ background: dark ? "rgba(255,255,255,.06)" : "#e4e7f2", color: muted }}>
                 Mapa ({content.address.split("·")[0]})
               </div>
             )}
           </div>
-          {flags.form && content.contactForm && (
+          {flags.extras && (
             <div className="space-y-2 rounded-[12px] p-3" style={{ background: dark ? "rgba(255,255,255,.06)" : "#fff" }}>
               <p className="text-[13px] font-semibold">Fale com a gente</p>
               {["Nome", "WhatsApp", "Mensagem"].map((f) => (

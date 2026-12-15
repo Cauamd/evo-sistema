@@ -10,7 +10,6 @@
  * | conciliacao             | StatementImporter  | ./statement.ts (parser no browser) | setStatementImporter()  |
  * | backup-diario           | BackupProvider     | ./backup.ts (localStorage)         | setBackupProvider()     |
  * | login de funcionário    | AuthProvider       | lib/auth/provider.ts (local)       | setAuthProvider()       |
- * | landing-dominio         | SitePublisher      | lib/store/site.ts (mock)           | setSitePublisher()      |
  * | (futuro) assistente     | AIProvider         | ./ai.ts                            | setAIProvider()         |
  *
  * Para ligar um provedor real: implemente a interface (no servidor, com webhook) e registre
